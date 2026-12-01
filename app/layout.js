@@ -15,6 +15,15 @@ export const metadata = {
 
 export const viewport = { themeColor: '#000000', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
+const THEME_INIT = `try{var t=localStorage.getItem('bscTheme')||'dark';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}`;
+
 export default function RootLayout({ children }) {
-  return <html lang="id"><body><Shell>{children}</Shell></body></html>;
+  return (
+    <html lang="id" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+      </head>
+      <body><Shell>{children}</Shell></body>
+    </html>
+  );
 }
