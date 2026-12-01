@@ -1,12 +1,8 @@
-import { NextResponse as R } from 'next/server';
-import { db, getAnon, safe, gate } from '@/lib/server';
+import { rpc, json, fail, withUser } from '@/lib/server';
 
-export const POST = safe(async (req) => {
-  const a = await getAnon();
-  { const g = gate(a); if (g) return g; }
+export const POST = withUser(async (req) => {
   const { post_id, comment_id, reason } = await req.json();
-  if (!post_id && !comment_id) return R.json({ error: 'Data tidak valid' }, { status: 400 });
-  const { error } = await db.from('reports').insert({ post_id: post_id || null, comment_id: comment_id || null, reason: String(reason || '').slice(0, 100) });
-  if (error) throw error;
-  return R.json({ ok: true });
+  if (!post_id && !comment_id) return fail('Data tidak valid');
+  await rpc('bsc_report', { p_post_id: post_id ? String(post_id) : null, p_comment_id: comment_id ? String(comment_id) : null, p_reason: String(reason || '').slice(0, 100) });
+  return json({ ok: true });
 });
