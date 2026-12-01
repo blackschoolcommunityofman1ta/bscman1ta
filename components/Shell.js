@@ -18,6 +18,14 @@ const ls = {
 const pwDismissed = () => { try { return !!sessionStorage.getItem('pwLater'); } catch { return false; } };
 const pwLater = () => { try { sessionStorage.setItem('pwLater', '1'); } catch {} };
 
+const isIosSafari = () => {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+  return ios && !standalone;
+};
+
 export default function Shell({ children }) {
   const path = usePathname() || '/';
   const router = useRouter();
@@ -45,9 +53,11 @@ export default function Shell({ children }) {
     const auth = (e) => { setState(e.detail.state); setMessage(e.detail.message || ''); };
     const note = (e) => { setToast(e.detail); clearTimeout(window.__bscToast); window.__bscToast = setTimeout(() => setToast(''), 2800); };
     const read = () => setUnread(0), changed = () => setDefaultPw(false);
-    const bip = (e) => { e.preventDefault(); if (Date.now() - Number(ls.get('installLater') || 0) > 3 * 864e5) setInstall(e); };
+    const shouldPromptInstall = () => Date.now() - Number(ls.get('installLater') || 0) > 3 * 864e5;
+    const bip = (e) => { e.preventDefault(); if (shouldPromptInstall()) setInstall(e); };
     const events = { 'bsc-auth': auth, 'bsc-toast': note, 'bsc-read': read, 'bsc-password': changed, beforeinstallprompt: bip };
     Object.entries(events).forEach(([k, f]) => addEventListener(k, f));
+    if (isIosSafari() && shouldPromptInstall()) setInstall({ ios: true });
     if (!admin) boot();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => Object.entries(events).forEach(([k, f]) => removeEventListener(k, f));
@@ -144,11 +154,20 @@ export default function Shell({ children }) {
           <div className="wl">
             <img src="/ikon.png" alt="" width="64" height="64" />
             <h2>Tambahkan ke layar utama</h2>
-            <p className="mut">Buka lebih cepat, seperti aplikasi.</p>
-            <div className="row center">
-              <button className="pill" onClick={async () => { install.prompt(); await install.userChoice; setInstall(null); }}>Tambahkan sekarang</button>
-              <button className="bt" onClick={later}>Nanti</button>
-            </div>
+            {install.ios ? (
+              <>
+                <p className="mut">Di Safari iPhone, ketuk tombol <b>Bagikan</b> (ikon kotak dengan panah ke atas) di bilah menu bawah, lalu pilih <b>Tambahkan ke Layar Utama</b>.</p>
+                <div className="row center"><button className="pill" onClick={later}>Mengerti</button></div>
+              </>
+            ) : (
+              <>
+                <p className="mut">Buka lebih cepat, seperti aplikasi.</p>
+                <div className="row center">
+                  <button className="pill" onClick={async () => { install.prompt(); await install.userChoice; setInstall(null); }}>Tambahkan sekarang</button>
+                  <button className="bt" onClick={later}>Nanti</button>
+                </div>
+              </>
+            )}
           </div>
         </Modal>
       )}
