@@ -134,6 +134,31 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
 .ln{color:#1d9bf0;text-decoration:underline;background:rgba(29,155,240,.12);border-radius:4px;padding:0 2px;overflow-wrap:anywhere}.ln:hover{background:rgba(29,155,240,.25)}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 
+/* jam pasir maintenance */
+.hg-wrap{display:flex;justify-content:center;margin:0 auto 14px}
+.hg{width:68px;height:68px;transform-origin:32px 32px;animation:hg-spin 4s cubic-bezier(.4,0,.2,1) infinite}
+.hg-top{transform-origin:32px 32px;animation:hg-top 4s linear infinite}
+.hg-bot{transform-origin:32px 54px;animation:hg-bot 4s linear infinite}
+.hg-stream{animation:hg-stream 4s linear infinite}
+
+@keyframes hg-spin{
+  0%,72%{transform:rotate(0deg)}
+  100%{transform:rotate(180deg)}
+}
+@keyframes hg-top{
+  0%{transform:scaleY(1)}
+  70%,100%{transform:scaleY(0)}
+}
+@keyframes hg-bot{
+  0%{transform:scaleY(0)}
+  70%,100%{transform:scaleY(1)}
+}
+@keyframes hg-stream{
+  0%,1%{opacity:0}
+  4%,68%{opacity:1}
+  70%,100%{opacity:0}
+}
+
 /* admin */
 .atop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}.atop h1{margin:0;font-size:1.2rem}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
