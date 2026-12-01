@@ -123,12 +123,12 @@ function ControlPanel({ settings, accountsData, act }) {
     }
   }, [settings]);
 
-  const saveStatus = async (nextState) => {
+  const saveStatus = async (nextState, customToast) => {
     if (busy) return;
     setBusy(true);
     const ok = await act(
       { action: 'set_maintenance', id: nextState ? '1' : '0', text: msg },
-      nextState ? 'Mode maintenance diaktifkan' : 'Website kembali dapat digunakan'
+      customToast || (nextState ? 'Mode maintenance diaktifkan' : 'Website kembali dapat digunakan')
     );
     setBusy(false);
     if (ok) setMaintenance(nextState);
@@ -185,6 +185,14 @@ function ControlPanel({ settings, accountsData, act }) {
             onClick={() => saveStatus(true)}
           >
             Sedang Maintenance
+          </button>
+          <button
+            type="button"
+            className="bt"
+            disabled={busy || !msg.trim()}
+            onClick={() => saveStatus(maintenance, 'Pesan maintenance disimpan')}
+          >
+            Simpan pesan
           </button>
         </div>
       </div>
@@ -256,7 +264,22 @@ function Items({ list, act }) {
 
 function Notices({ list, act }) {
   const [t, setT] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editVal, setEditVal] = useState('');
   const [replies, setReplies] = useState({});
+
+  const startEdit = (x) => {
+    setEditingId(x.id);
+    setEditVal(x.content);
+  };
+
+  const saveEdit = async (id) => {
+    if (!editVal.trim()) return;
+    if (await act({ action: 'edit_notice', id, text: editVal }, 'Notice berhasil diedit')) {
+      setEditingId(null);
+      setEditVal('');
+    }
+  };
 
   const sendReply = async (e, commentId) => {
     e.preventDefault();
@@ -273,8 +296,30 @@ function Notices({ list, act }) {
       <div className="row"><button className="pill" disabled={!t.trim()} onClick={async () => (await act({ action: 'notice', text: t }, 'Notice terkirim')) && setT('')}>Kirim notice</button></div>
       {list.map((x) => (
         <div className="card" key={x.id}>
-          <div className="pre">{x.content}</div>
-          <div className="row"><span className="mut small">{shortDate(x.created_at)}</span><button className="bt d" onClick={() => confirm('Hapus?') && act({ action: 'delnotice', id: x.id })}>Hapus</button></div>
+          {editingId === x.id ? (
+            <>
+              <textarea
+                className="box"
+                maxLength={1000}
+                value={editVal}
+                onChange={(e) => setEditVal(e.target.value)}
+                placeholder="Edit isi pemberitahuan…"
+              />
+              <div className="row">
+                <button className="pill" disabled={!editVal.trim()} onClick={() => saveEdit(x.id)}>Simpan</button>
+                <button className="bt" onClick={() => setEditingId(null)}>Batal</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="pre"><Text t={x.content} /></div>
+              <div className="row">
+                <span className="mut small">{shortDate(x.created_at)}</span>
+                <button className="bt" onClick={() => startEdit(x)}>Edit</button>
+                <button className="bt d" onClick={() => confirm('Hapus?') && act({ action: 'delnotice', id: x.id })}>Hapus</button>
+              </div>
+            </>
+          )}
 
           {(x.comments || []).length > 0 && (
             <div style={{ borderTop: '1px solid var(--line)', marginTop: 10, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
