@@ -1,0 +1,158 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import Icon from './Icon';
+import Verify from './Verify';
+import ChatBubble from './ChatBubble';
+import { Modal, Text } from './ui';
+import { api, emit } from '@/lib/client';
+
+const NAV = [['/', 'Beranda', 'home'], ['/saved', 'Tersimpan', 'mark'], ['/notices', 'Pemberitahuan', 'speaker'], ['/rules', 'Aturan', 'shield'], ['/settings', 'Pengaturan', 'gear']];
+const ls = {
+  get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+
+// pengingat ganti password cukup sekali per sesi browser
+const pwDismissed = () => { try { return !!sessionStorage.getItem('pwLater'); } catch { return false; } };
+const pwLater = () => { try { sessionStorage.setItem('pwLater', '1'); } catch {} };
+
+export default function Shell({ children }) {
+  const path = usePathname() || '/';
+  const router = useRouter();
+  const admin = path.startsWith('/admin');
+  const open = path === '/rules'; // boleh dibaca tanpa login
+  const [state, setState] = useState('loading'), [message, setMessage] = useState('');
+  const [unread, setUnread] = useState(0), [toast, setToast] = useState('');
+  const [notices, setNotices] = useState([]), [welcome, setWelcome] = useState(false);
+  const [defaultPw, setDefaultPw] = useState(false), [install, setInstall] = useState(null);
+
+  const boot = useCallback(async () => {
+    const me = await api('/api/me?full=1');
+    if (!me.username) {
+      if (!me.needVerify && !me.banned) { setMessage(me.error || 'Gagal memuat'); setState('error'); }
+      return;
+    }
+    setState('ok'); setUnread(me.unread); setDefaultPw(me.default_password && !pwDismissed());
+    setWelcome(!ls.get('welcomed'));
+    const d = await api('/api/notices');
+    const seen = ls.get('noticeSeen');
+    setNotices((d.notices || []).filter((x) => x.created_at > seen));
+  }, []);
+
+  useEffect(() => {
+    const auth = (e) => { setState(e.detail.state); setMessage(e.detail.message || ''); };
+    const note = (e) => { setToast(e.detail); clearTimeout(window.__bscToast); window.__bscToast = setTimeout(() => setToast(''), 2800); };
+    const read = () => setUnread(0), changed = () => setDefaultPw(false);
+    const bip = (e) => { e.preventDefault(); if (Date.now() - Number(ls.get('installLater') || 0) > 3 * 864e5) setInstall(e); };
+    const events = { 'bsc-auth': auth, 'bsc-toast': note, 'bsc-read': read, 'bsc-password': changed, beforeinstallprompt: bip };
+    Object.entries(events).forEach(([k, f]) => addEventListener(k, f));
+    if (!admin) boot();
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    return () => Object.entries(events).forEach(([k, f]) => removeEventListener(k, f));
+  }, [admin, boot]);
+
+  // periksa notifikasi baru saat pindah halaman dan tiap 30 detik
+  useEffect(() => {
+    if (admin || state !== 'ok') return;
+    const check = () => !document.hidden && api('/api/me').then((d) => d.username && setUnread(d.unread));
+    if (path !== '/notifications') check();
+    const i = setInterval(check, 30000);
+    return () => clearInterval(i);
+  }, [admin, state, path]);
+
+  const search = () => {
+    if (path === '/') emit('bsc-search');
+    else { window.__bscSearch = true; router.push('/'); }
+  };
+  const seenNotices = () => { ls.set('noticeSeen', notices[0].created_at); setNotices([]); };
+  const later = () => { ls.set('installLater', String(Date.now())); setInstall(null); };
+
+  const popup = state !== 'ok' || open || admin ? null
+    : welcome ? 'welcome' : notices.length ? 'notice' : defaultPw && path !== '/settings' ? 'password' : install ? 'install' : null;
+  const show = admin || open || state === 'ok';
+
+  return (
+    <div className={'app' + (admin ? ' admin' : '')}>
+      <header className="hd">
+        <Link href="/" className="brand"><img src="/ikon.png" alt="" width="34" height="34" /><div><b>Black School Community</b><span>of MAN1TA</span></div></Link>
+        {!admin && (
+          <div className="hdr">
+            <button className="ib" aria-label="Cari" onClick={search}><Icon n="search" s={22} /></button>
+            <Link className="ib" aria-label={unread ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'} href="/notifications">
+              <Icon n="bell" s={22} />{unread > 0 && <span className="dot" />}
+            </Link>
+          </div>
+        )}
+      </header>
+
+      <main className="col">
+        {show ? children
+          : state === 'error' ? <div className="empty"><h2>{message}</h2></div>
+          : state === 'banned' ? (
+            <div className="empty">
+              <h2>{message}</h2>
+              <p>Merasa ini keliru? Hubungi admin lewat tombol chat di kiri bawah.</p>
+              <button className="bt" onClick={async () => { await api('/api/auth', null, 'DELETE'); setState('guest'); }}>Keluar dari akun</button>
+            </div>
+          ) : state === 'loading' ? <div className="sp" /> : null}
+      </main>
+
+      {!admin && (
+        <nav className="nav" aria-label="Menu utama">
+          {NAV.map(([href, label, icon]) => (
+            <Link key={href} href={href} className={path === href ? 'on' : ''} aria-current={path === href ? 'page' : undefined}>
+              <Icon n={icon} s={23} /><span>{label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {!admin && !open && state === 'guest' && <Verify onDone={() => { setState('loading'); boot(); }} />}
+      {!admin && <ChatBubble />}
+
+      {popup === 'welcome' && (
+        <Modal>
+          <div className="wl">
+            <img src="/ikon.png" alt="" width="64" height="64" />
+            <h2>Selamat datang di Black School Community</h2>
+            <p className="mut">Ruang anonim untuk siswa. Sebelum mulai, baca dulu aturan komunitasnya ya.</p>
+            <button className="pill" onClick={() => { ls.set('welcomed', '1'); setWelcome(false); router.push('/rules'); }}>Lanjutkan</button>
+          </div>
+        </Modal>
+      )}
+      {popup === 'notice' && (
+        <Modal onClose={seenNotices}>
+          <h3>Pemberitahuan Admin</h3>
+          {notices.map((x) => <div key={x.id} className="card pre"><Text t={x.content} /></div>)}
+          <div className="mf"><button className="pill" onClick={seenNotices}>Mengerti</button></div>
+        </Modal>
+      )}
+      {popup === 'password' && (
+        <Modal onClose={() => { pwLater(); setDefaultPw(false); }}>
+          <h3>Ganti password kamu</h3>
+          <p className="mut">Password kamu masih sama dengan NIS. Siapa pun yang tahu NIS-mu bisa masuk ke akunmu.</p>
+          <div className="mf">
+            <button className="bt" onClick={() => { pwLater(); setDefaultPw(false); }}>Nanti</button>
+            <button className="pill" onClick={() => router.push('/settings')}>Ganti sekarang</button>
+          </div>
+        </Modal>
+      )}
+      {popup === 'install' && (
+        <Modal onClose={later}>
+          <div className="wl">
+            <img src="/ikon.png" alt="" width="64" height="64" />
+            <h2>Tambahkan ke layar utama</h2>
+            <p className="mut">Buka lebih cepat, seperti aplikasi.</p>
+            <div className="row center">
+              <button className="pill" onClick={async () => { install.prompt(); await install.userChoice; setInstall(null); }}>Tambahkan sekarang</button>
+              <button className="bt" onClick={later}>Nanti</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {toast && <div className="toast" role="status">{toast}</div>}
+    </div>
+  );
+}
