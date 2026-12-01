@@ -26,6 +26,39 @@ const isIosSafari = () => {
   return ios && !standalone;
 };
 
+function Hourglass() {
+  return (
+    <div className="hg-wrap" aria-hidden="true">
+      <svg className="hg" viewBox="0 0 64 64">
+        <defs>
+          <clipPath id="hg-clip-top">
+            <path d="M21 10 H43 V15 C43 22 33.5 28.5 32 31.5 C30.5 28.5 21 22 21 15 Z" />
+          </clipPath>
+          <clipPath id="hg-clip-bot">
+            <path d="M32 32.5 C33.5 35.5 43 42 43 49 V54 H21 V49 C21 42 30.5 35.5 32 32.5 Z" />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#hg-clip-top)">
+          <rect className="hg-top" x="20" y="10" width="24" height="22" fill="var(--ac)" />
+        </g>
+        <g clipPath="url(#hg-clip-bot)">
+          <rect className="hg-bot" x="20" y="32" width="24" height="22" fill="var(--ac)" />
+        </g>
+        <line className="hg-stream" x1="32" y1="32" x2="32" y2="54" stroke="var(--ac)" strokeWidth="2" strokeDasharray="3 2" />
+        <path
+          d="M20 8 L20 15 C20 23 30 29 31 32 C30 35 20 41 20 49 L20 56 M44 8 L44 15 C44 23 34 29 33 32 C34 35 44 41 44 49 L44 56"
+          fill="none"
+          stroke="var(--tx)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <line x1="16" y1="8" x2="48" y2="8" stroke="var(--tx)" strokeWidth="3.5" strokeLinecap="round" />
+        <line x1="16" y1="56" x2="48" y2="56" stroke="var(--tx)" strokeWidth="3.5" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
 export default function Shell({ children }) {
   const path = usePathname() || '/';
   const router = useRouter();
@@ -102,8 +135,9 @@ export default function Shell({ children }) {
         {show ? children
           : state === 'maintenance' ? (
             <div className="empty">
+              <Hourglass />
               <h2>Sedang Maintenance</h2>
-              <p>{message}</p>
+              <p className="pre">{message}</p>
               <div className="row center" style={{ marginTop: 16 }}>
                 <button className="bt" onClick={() => setState('guest')}>Masuk dengan Akun Testing</button>
               </div>
