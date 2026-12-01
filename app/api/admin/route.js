@@ -1,45 +1,50 @@
-import { NextResponse as R } from 'next/server';
-import { db, isAdmin, setAdmin, safe, cutoff } from '@/lib/server';
+import { rpc, json, fail, safe, isAdmin, setAdmin, clearAdmin, adminLogin, hashPassword, ipHash, tooMany, hit } from '@/lib/server';
+import { NIS_RE } from '@/lib/shared';
 export const dynamic = 'force-dynamic';
-const sel = 'id,content,created_at,user_id,anon_users(username)';
 
-export const GET = safe(async () => {
-  if (!isAdmin()) return R.json({ error: 'unauthorized' }, { status: 401 });
-  const [p, c, rp] = await Promise.all([
-    db.from('posts').select(sel).eq('is_deleted', false).order('created_at', { ascending: false }).limit(100),
-    db.from('comments').select(sel).eq('is_deleted', false).order('created_at', { ascending: false }).limit(100),
-    db.from('reports').select('post_id,comment_id,reason').order('created_at', { ascending: false }).limit(300)]);
-  const ids = (k) => [...new Set((rp.data || []).map((r) => r[k]).filter(Boolean))];
-  const [rpp, rcc] = await Promise.all([
-    db.from('posts').select(sel).eq('is_deleted', false).in('id', ids('post_id')),
-    db.from('comments').select(sel).eq('is_deleted', false).in('id', ids('comment_id'))]);
-  const g = {};
-  (rp.data || []).forEach((r) => {
-    const type = r.post_id ? 'post' : 'comment', id = r.post_id || r.comment_id;
-    const x = (type === 'post' ? rpp : rcc).data?.find((y) => y.id === id);
-    if (x) (g[type + id] ??= { ...x, type, reasons: [] }).reasons.push(r.reason);
-  });
-  const reports = Object.values(g).sort((a, b) => b.reasons.length - a.reasons.length);
-  const { data: notices } = await db.from('notices').select('*').gt('created_at', cutoff()).order('created_at', { ascending: false });
-  return R.json({ reports, posts: p.data || [], comments: c.data || [], notices: notices || [] });
+const unauthorized = () => fail('unauthorized', 401);
+
+export const GET = safe(async (req) => {
+  if (!isAdmin()) return unauthorized();
+  const sp = new URL(req.url).searchParams;
+  if (sp.get('view') === 'accounts') return json(await rpc('bsc_admin_accounts'));
+  if (sp.get('thread')) return json({ messages: await rpc('bsc_admin_chat', { p_thread: Number(sp.get('thread')) }) });
+  return json(await rpc('bsc_admin_data'));
 });
+
+const ACTIONS = ['delete_post', 'delete_comment', 'dismiss_post', 'dismiss_comment', 'notice', 'delnotice', 'delthread',
+  'block_nis', 'unblock_nis', 'ban', 'unban', 'reset_password', 'new_username', 'set_nis', 'delete_account'];
 
 export const POST = safe(async (req) => {
   const b = await req.json();
   if (b.action === 'login') {
-    if (b.password !== process.env.ADMIN_PASSWORD) return R.json({ error: 'Password salah' }, { status: 401 });
-    setAdmin(); return R.json({ ok: true });
+    if (!process.env.ADMIN_USERNAME || !process.env.ADMIN_PASSWORD) return fail('ADMIN_USERNAME / ADMIN_PASSWORD belum diisi di Vercel', 500);
+    const key = `admin:${ipHash()}`;
+    if (await tooMany(key, 8, 900)) return fail('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', 429);
+    if (!adminLogin(b.username || '', b.password || '')) { await hit(key); return fail('Username atau password salah', 401); }
+    setAdmin(); return json({ ok: true });
   }
-  if (!isAdmin()) return R.json({ error: 'unauthorized' }, { status: 401 });
-  const col = b.type === 'post' ? 'post_id' : 'comment_id';
-  if (b.action === 'delete') await db.from(b.type === 'post' ? 'posts' : 'comments').update({ is_deleted: true }).eq('id', b.id);
-  if (b.action === 'notice') await db.from('notices').insert({ content: String(b.content).slice(0, 1000) });
-  if (b.action === 'delnotice') await db.from('notices').delete().eq('id', b.id);
-  if (b.action === 'dismiss') await db.from('reports').delete().eq(col, b.id);
-  if (b.action === 'ban') {
-    const { data: u } = await db.from('anon_users').select('ip_hash').eq('id', b.user_id).single();
-    const expires_at = b.days ? new Date(Date.now() + b.days * 864e5).toISOString() : null;
-    await db.from('bans').insert({ user_id: b.user_id, ip_hash: u.ip_hash, reason: b.reason || '', expires_at });
+  if (b.action === 'logout') { clearAdmin(); return json({ ok: true }); }
+  if (!isAdmin()) return unauthorized();
+
+  if (b.action === 'reply') {
+    const text = String(b.text || '').trim().slice(0, 1000);
+    if (!text) return fail('Pesan kosong');
+    await rpc('bsc_admin_reply', { p_thread: Number(b.id), p_body: text });
+    return json({ ok: true });
   }
-  return R.json({ ok: true });
+  if (!ACTIONS.includes(b.action)) return fail('Aksi tidak dikenal');
+
+  const id = b.id == null ? '' : String(b.id);
+  let text = String(b.text || '').trim().slice(0, 1000);
+  if (b.action === 'notice' && !text) return fail('Pemberitahuan kosong');
+  if (b.action === 'block_nis' && !NIS_RE.test(id)) return fail('NIS tidak valid');
+  if (b.action === 'set_nis' && !NIS_RE.test(text)) return fail('NIS tidak valid');
+  if (b.action === 'reset_password') {
+    const acc = (await rpc('bsc_admin_accounts')).accounts.find((a) => a.id === id);
+    if (!acc) return fail('Akun tidak ditemukan', 404);
+    text = hashPassword(acc.nis); // password kembali sama dengan NIS
+  }
+  const error = await rpc('bsc_admin_action', { p_action: b.action, p_id: id, p_text: text, p_days: Number(b.days) > 0 ? Math.floor(Number(b.days)) : null });
+  return error ? fail(error) : json({ ok: true });
 });
