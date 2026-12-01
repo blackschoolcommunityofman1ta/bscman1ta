@@ -1,4 +1,4 @@
-import { rpc, json, fail, safe, banned, ipHash, hashPassword, checkPassword, setUser, clearUser, tooMany, hit } from '@/lib/server';
+import { rpc, json, fail, safe, ipHash, hashPassword, checkPassword, setUser, clearUser, tooMany, hit } from '@/lib/server';
 import { NIS_RE } from '@/lib/shared';
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +9,6 @@ export const POST = safe(async (req) => {
   if (!NIS_RE.test(nis)) return fail('NIS tidak valid');
   if (!password || password.length > 100) return fail('Isi password');
   const ip = ipHash();
-  if (await rpc('bsc_ip_banned', { p_ip: ip })) return banned();
   const keys = [`login:${ip}`, `login:${ip}:${nis}`];
   if (await tooMany(keys[0], 60, 900) || await tooMany(keys[1], 8, 900)) return fail('Terlalu banyak percobaan. Coba lagi 15 menit lagi.', 429);
 
@@ -19,7 +18,12 @@ export const POST = safe(async (req) => {
   }
 
   let found = await rpc('bsc_login_lookup', { p_nis: nis });
-  if (found.blocked) return fail('NIS ini diblokir. Hubungi admin lewat tombol chat.', 403);
+  if (found.blocked) {
+    const until = found.blocked_until
+      ? ` hingga ${new Date(found.blocked_until).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' })} WIB`
+      : ' secara permanen';
+    return fail(`NIS ini diblokir${until}. Hubungi admin lewat tombol chat.`, 403);
+  }
   let account = found.account;
   if (!account && password === nis) {
     const created = await rpc('bsc_create_account', { p_nis: nis, p_hash: hashPassword(password), p_ip: ip });
