@@ -105,7 +105,7 @@ function Items({ list, act }) {
     <div className="grid">
       {list.map((x) => (
         <div className="card" key={x.type + x.id}>
-          <div><b>{x.author}</b>{x.nis && <span className="mut small"> ({x.nis})</span>} <span className="mut small">· {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span></div>
+          <div><b>{x.author}</b> <span className="mut small">({x.nis || '-'}) · {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span></div>
           <div className="pre"><Text t={x.content} /></div>
           {x.reasons && <div className="mut small">Dilaporkan {x.reasons.length}×: {[...new Set(x.reasons)].join(', ')}</div>}
           <div className="row">
@@ -120,6 +120,17 @@ function Items({ list, act }) {
 
 function Notices({ list, act }) {
   const [t, setT] = useState('');
+  const [replies, setReplies] = useState({});
+
+  const sendReply = async (e, commentId) => {
+    e.preventDefault();
+    const text = (replies[commentId] || '').trim();
+    if (!text) return;
+    if (await act({ action: 'reply_notice', id: commentId, text }, 'Balasan terkirim')) {
+      setReplies((prev) => ({ ...prev, [commentId]: '' }));
+    }
+  };
+
   return (
     <div className="pg">
       <textarea className="box" maxLength={1000} value={t} onChange={(e) => setT(e.target.value)} placeholder="Tulis pemberitahuan untuk semua pengguna…" />
@@ -128,6 +139,42 @@ function Notices({ list, act }) {
         <div className="card" key={x.id}>
           <div className="pre">{x.content}</div>
           <div className="row"><span className="mut small">{shortDate(x.created_at)}</span><button className="bt d" onClick={() => confirm('Hapus?') && act({ action: 'delnotice', id: x.id })}>Hapus</button></div>
+
+          {(x.comments || []).length > 0 && (
+            <div style={{ borderTop: '1px solid var(--line)', marginTop: 10, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="mut small">Komentar pengguna ({x.comments.length})</div>
+              {x.comments.map((c) => (
+                <div key={c.id} style={{ background: 'var(--card)', borderRadius: 10, padding: 10 }}>
+                  <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
+                    <div><b>{c.author}</b> <span className="mut small">({c.nis || '-'}) · {shortDate(c.created_at)}</span></div>
+                    <button className="bt d" onClick={() => confirm('Hapus komentar ini?') && act({ action: 'delnotice_comment', id: c.id }, 'Komentar dihapus')}>Hapus</button>
+                  </div>
+                  <div className="pre" style={{ marginTop: 4 }}><Text t={c.content} /></div>
+
+                  {(c.replies || []).map((r) => (
+                    <div key={r.id} style={{ marginTop: 8, paddingLeft: 10, borderLeft: '2px solid var(--ac)' }}>
+                      <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
+                        <div><span className="tag" style={{ borderColor: 'var(--ac)', color: 'var(--ac)' }}>Admin</span> <span className="mut small">· {shortDate(r.created_at)}</span></div>
+                        <button className="bt d" onClick={() => confirm('Hapus balasan ini?') && act({ action: 'delnotice_comment', id: r.id }, 'Balasan dihapus')}>Hapus</button>
+                      </div>
+                      <div className="pre" style={{ marginTop: 2 }}><Text t={r.content} /></div>
+                    </div>
+                  ))}
+
+                  <form className="row" style={{ marginTop: 8, marginBottom: 0 }} onSubmit={(e) => sendReply(e, c.id)}>
+                    <input
+                      className="in"
+                      maxLength={500}
+                      value={replies[c.id] || ''}
+                      onChange={(e) => setReplies((prev) => ({ ...prev, [c.id]: e.target.value }))}
+                      placeholder={`Balas ${c.author} (${c.nis || '-'})…`}
+                    />
+                    <button className="pill" disabled={!(replies[c.id] || '').trim()}>Balas</button>
+                  </form>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </div>
