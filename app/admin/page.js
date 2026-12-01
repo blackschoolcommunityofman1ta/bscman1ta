@@ -12,7 +12,16 @@ const req = async (query = '', body) => {
   } catch { return { error: 'Gagal terhubung ke server' }; }
 };
 
-const TABS = [['reports', 'Laporan', 'flag'], ['posts', 'Postingan', 'posts'], ['comments', 'Komentar', 'chat'], ['notices', 'Notice', 'speaker'], ['threads', 'Chat', 'help'], ['accounts', 'Akun', 'users']];
+const TABS = [
+  ['reports', 'Laporan', 'flag'],
+  ['posts', 'Postingan', 'posts'],
+  ['comments', 'Komentar', 'chat'],
+  ['notices', 'Notice', 'speaker'],
+  ['threads', 'Chat', 'help'],
+  ['accounts', 'Akun', 'users'],
+  ['settings', 'Pengaturan', 'gear'],
+];
+
 const BLOCK_DURATIONS = [
   [1, '24 jam'],
   [3, '3 hari'],
@@ -38,13 +47,13 @@ export default function Admin() {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (!d) return; const i = setInterval(() => !document.hidden && load(), 20000); return () => clearInterval(i); }, [!!d, load]);
-  useEffect(() => { if (d && tab === 'accounts') loadAccounts(); }, [!!d, tab, loadAccounts]);
+  useEffect(() => { if (d && (tab === 'accounts' || tab === 'settings')) loadAccounts(); }, [!!d, tab, loadAccounts]);
 
   const act = async (body, done) => {
     const r = await req('', body);
     if (r.error) { toast(r.error); return false; }
     if (done) toast(done);
-    load(); if (tab === 'accounts') loadAccounts();
+    load(); if (tab === 'accounts' || tab === 'settings') loadAccounts();
     return true;
   };
 
@@ -66,6 +75,7 @@ export default function Admin() {
       {tab === 'notices' && <Notices list={d.notices} act={act} />}
       {tab === 'threads' && <Chats threads={d.threads} act={act} reload={load} />}
       {tab === 'accounts' && <Accounts data={acc} act={act} />}
+      {tab === 'settings' && <ControlPanel settings={d.settings} accountsData={acc} act={act} />}
       <nav className="nav" aria-label="Menu admin">
         {TABS.map(([k, l, icon]) => (
           <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
@@ -95,6 +105,132 @@ function Login({ onDone }) {
         {err && <p className="err">{err}</p>}
         <button className="pill" disabled={busy}>Masuk</button>
       </form>
+    </div>
+  );
+}
+
+function ControlPanel({ settings, accountsData, act }) {
+  const [maintenance, setMaintenance] = useState(!!settings?.maintenance);
+  const [msg, setMsg] = useState(settings?.message || 'Website sedang dalam pemeliharaan. Silakan coba beberapa saat lagi.');
+  const [testNis, setTestNis] = useState('');
+  const [testPw, setTestPw] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (settings) {
+      setMaintenance(!!settings.maintenance);
+      if (settings.message) setMsg(settings.message);
+    }
+  }, [settings]);
+
+  const saveStatus = async (nextState) => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await act(
+      { action: 'set_maintenance', id: nextState ? '1' : '0', text: msg },
+      nextState ? 'Mode maintenance diaktifkan' : 'Website kembali dapat digunakan'
+    );
+    setBusy(false);
+    if (ok) setMaintenance(nextState);
+  };
+
+  const createTesting = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    const ok = await act(
+      { action: 'create_testing_account', id: testNis, password: testPw || testNis },
+      'Akun testing berhasil dibuat'
+    );
+    setBusy(false);
+    if (ok) { setTestNis(''); setTestPw(''); }
+  };
+
+  const testingAccounts = (accountsData?.accounts || []).filter((a) => a.is_testing);
+
+  return (
+    <div className="pg">
+      <div className="card">
+        <div className="row" style={{ justifyContent: 'space-between', marginTop: 0 }}>
+          <h3 style={{ margin: 0 }}>Status Website</h3>
+          {maintenance
+            ? <span className="tag d">Sedang Maintenance</span>
+            : <span className="tag ok">Dapat Digunakan</span>}
+        </div>
+        <p className="mut small">Saat mode maintenance aktif, pengguna umum tidak dapat mengakses maupun masuk ke website. Hanya admin dan akun testing yang dapat masuk.</p>
+        <label style={{ display: 'block', margin: '10px 0' }}>
+          <span className="mut small">Pesan pemberitahuan saat maintenance:</span>
+          <textarea
+            className="box"
+            style={{ minHeight: 74, marginTop: 6 }}
+            maxLength={300}
+            value={msg}
+            onChange={(e) => setMsg(e.target.value)}
+            placeholder="Tulis pesan maintenance untuk pengunjung…"
+          />
+        </label>
+        <div className="row" style={{ marginBottom: 0 }}>
+          <button
+            type="button"
+            className={!maintenance ? 'pill' : 'bt'}
+            disabled={busy}
+            onClick={() => saveStatus(false)}
+          >
+            Dapat Digunakan
+          </button>
+          <button
+            type="button"
+            className={maintenance ? 'pill red' : 'bt d'}
+            disabled={busy}
+            onClick={() => saveStatus(true)}
+          >
+            Sedang Maintenance
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>Akun Testing ({testingAccounts.length})</h3>
+        <p className="mut small">Akun testing tetap bisa login dan menggunakan seluruh fitur website kapan pun meskipun status website sedang maintenance.</p>
+        <form className="row" onSubmit={createTesting}>
+          <input
+            className="in"
+            inputMode="numeric"
+            maxLength={6}
+            value={testNis}
+            onChange={(e) => setTestNis(e.target.value.replace(/\D/g, ''))}
+            placeholder="NIS akun testing (6 digit)"
+            aria-label="NIS akun testing"
+          />
+          <input
+            className="in"
+            type="password"
+            maxLength={100}
+            value={testPw}
+            onChange={(e) => setTestPw(e.target.value)}
+            placeholder="Password (kosong = sama dengan NIS)"
+            aria-label="Password akun testing"
+          />
+          <button className="pill" disabled={testNis.length !== 6 || busy}>Buat Akun Testing</button>
+        </form>
+
+        {testingAccounts.length === 0 ? (
+          <p className="mut small" style={{ marginBottom: 0 }}>Belum ada akun testing. Kamu juga bisa menandai akun yang sudah ada menjadi akun testing lewat tab Akun.</p>
+        ) : (
+          <div className="grid" style={{ padding: '6px 0 0' }}>
+            {testingAccounts.map((a) => (
+              <div className="card" key={a.id} style={{ background: 'var(--card)' }}>
+                <div><b>{a.username}</b> <span className="mut small">({a.nis})</span> <span className="tag ok">Testing</span></div>
+                <div className="mut small">Dibuat {shortDate(a.created_at)} · Aktif {shortDate(a.last_seen)}</div>
+                <div className="row">
+                  <button className="bt" onClick={() => act({ action: 'toggle_testing', id: a.id }, 'Status akun testing dicabut')}>Cabut status testing</button>
+                  <button className="bt d" onClick={() => confirm(`Hapus akun testing ${a.username} (${a.nis})?`) && act({ action: 'delete_account', id: a.id }, 'Akun dihapus')}>Hapus akun</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -271,12 +407,15 @@ function Accounts({ data, act }) {
       <div className="grid">
         {list.map((a) => (
           <div className="card" key={a.id}>
-            <div><b>{a.username}</b> <span className="mut small">({a.nis})</span></div>
+            <div><b>{a.username}</b> <span className="mut small">({a.nis})</span> {a.is_testing && <span className="tag ok">Testing</span>}</div>
             <div className="mut small">Dibuat {shortDate(a.created_at)} · Aktif {shortDate(a.last_seen)} · {a.posts} postingan</div>
             <div className="row">
               <button className="bt" onClick={() => editNis(a)}>Ubah NIS</button>
               <button className="bt" onClick={() => confirm(`Reset password ${a.username} (${a.nis}) menjadi NIS?`) && act({ action: 'reset_password', id: a.id }, 'Password direset ke NIS')}>Reset password</button>
               <button className="bt" onClick={() => confirm('Ganti username sekarang?') && act({ action: 'new_username', id: a.id }, 'Username diganti')}>Ganti username</button>
+              <button className="bt" onClick={() => act({ action: 'toggle_testing', id: a.id }, a.is_testing ? 'Status testing dicabut' : 'Dijadikan akun testing')}>
+                {a.is_testing ? 'Cabut Testing' : 'Jadikan Testing'}
+              </button>
               <button className="bt d" onClick={() => openBlockNis(a.nis, a.username)}>Blokir NIS</button>
               <button className="bt d" onClick={() => confirm(`Hapus akun ${a.username} (${a.nis}) beserta semua postingan dan komentarnya? Tidak bisa dibatalkan.`) && act({ action: 'delete_account', id: a.id }, 'Akun dihapus')}>Hapus akun</button>
             </div>
