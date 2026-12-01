@@ -13,7 +13,8 @@ export const GET = safe(async (req) => {
 });
 
 const ACTIONS = ['delete_post', 'delete_comment', 'dismiss_post', 'dismiss_comment', 'notice', 'delnotice', 'delthread',
-  'block_nis', 'unblock_nis', 'ban', 'unban', 'reset_password', 'new_username', 'set_nis', 'delete_account'];
+  'block_nis', 'unblock_nis', 'reset_password', 'new_username', 'set_nis', 'delete_account'];
+const ALLOWED_DAYS = [1, 3, 7, 14, 30, 90, 180, 365];
 
 export const POST = safe(async (req) => {
   const b = await req.json();
@@ -40,11 +41,13 @@ export const POST = safe(async (req) => {
   if (b.action === 'notice' && !text) return fail('Pemberitahuan kosong');
   if (b.action === 'block_nis' && !NIS_RE.test(id)) return fail('NIS tidak valid');
   if (b.action === 'set_nis' && !NIS_RE.test(text)) return fail('NIS tidak valid');
+  const rawDays = b.days == null || b.days === '' ? null : Math.floor(Number(b.days));
+  if (b.action === 'block_nis' && rawDays !== null && !ALLOWED_DAYS.includes(rawDays)) return fail('Durasi blokir tidak valid');
   if (b.action === 'reset_password') {
     const acc = (await rpc('bsc_admin_accounts')).accounts.find((a) => a.id === id);
     if (!acc) return fail('Akun tidak ditemukan', 404);
     text = hashPassword(acc.nis); // password kembali sama dengan NIS
   }
-  const error = await rpc('bsc_admin_action', { p_action: b.action, p_id: id, p_text: text, p_days: Number(b.days) > 0 ? Math.floor(Number(b.days)) : null });
+  const error = await rpc('bsc_admin_action', { p_action: b.action, p_id: id, p_text: text, p_days: rawDays });
   return error ? fail(error) : json({ ok: true });
 });
