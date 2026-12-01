@@ -1,0 +1,53 @@
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Icon from '@/components/Icon';
+import { Avatar, Text, PageTitle } from '@/components/ui';
+import { PostActions } from '@/components/PostCard';
+import { CommentItem, ReplyBox } from '@/components/Comment';
+import { api, fullDate } from '@/lib/client';
+
+function Countdown({ until, onEnd }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const s = Math.max(0, Math.floor((new Date(until) - now) / 1000));
+  useEffect(() => { if (s === 0) onEnd(); }, [s === 0]);
+  const two = (n) => String(n).padStart(2, '0');
+  return (
+    <div className="cd"><Icon n="clock" s={16} />
+      <span>Terhapus otomatis dalam <b>{s >= 86400 && `${Math.floor(s / 86400)} hari `}{two(Math.floor(s / 3600) % 24)}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}</b></span>
+    </div>
+  );
+}
+
+export default function PostPage({ params }) {
+  const router = useRouter();
+  const [d, setD] = useState(null);
+  const load = useCallback(async () => setD(await api('/api/posts?id=' + encodeURIComponent(params.id))), [params.id]);
+  useEffect(() => { load(); }, [load]);
+
+  if (!d) return <><PageTitle title="Postingan" back /><div className="sp" /></>;
+  if (!d.post) return <><PageTitle title="Postingan" back /><div className="empty">{d.error}</div></>;
+  const p = d.post;
+  const update = (post) => { setD((x) => ({ ...x, post })); if (post.refresh) load(); };
+
+  return (
+    <>
+      <PageTitle title="Postingan" back />
+      <article className="detail">
+        <div className="who"><Avatar name={p.author} /><b>{p.author}</b></div>
+        <p className="big"><Text t={p.content} /></p>
+        <div className="mut">{fullDate(p.created_at)}</div>
+        <Countdown until={p.expires_at} onEnd={load} />
+        <div className="stats">
+          <span><b>{p.comments}</b> Komentar</span><span><b>{p.likes}</b> Suka</span>
+          <span><b>{p.saves}</b> Markah</span><span><b>{p.shares}</b> Dibagikan</span>
+        </div>
+        <PostActions post={p} update={update} showCounts={false} onDeleted={() => router.push('/')} onComment={() => document.getElementById('balas')?.focus()} />
+      </article>
+      <ReplyBox postId={p.id} to={p.author} onSent={load} />
+      {d.replies.map((c) => <CommentItem key={c.id} c={c} />)}
+      {d.replies.length === 0 && <div className="empty">Belum ada komentar.</div>}
+    </>
+  );
+}
