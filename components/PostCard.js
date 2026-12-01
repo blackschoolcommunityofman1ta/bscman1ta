@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from './Icon';
-import { Avatar, Text, Report, Modal } from './ui';
+import { Avatar, Text, LinkPreview, Report, Modal } from './ui';
 import { api, ago, toast } from '@/lib/client';
 
 // Tombol suka / simpan / bagikan / laporkan / hapus milik satu postingan
@@ -69,6 +69,7 @@ export default function PostCard({ post: p, update, onDeleted }) {
       <div className="pb">
         <div className="ph"><b>{p.author}</b><Link className="mut tm" href={'/p/' + p.id}>· {ago(p.created_at)}</Link></div>
         <p><Text t={p.content} /></p>
+        <LinkPreview text={p.content} />
         <PostActions post={p} update={update} onDeleted={onDeleted} onComment={() => router.push('/p/' + p.id + '?balas=1')} />
       </div>
     </article>
