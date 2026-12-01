@@ -4,10 +4,28 @@ import Icon from '@/components/Icon';
 import { Avatar, PageTitle } from '@/components/ui';
 import { api, emit, toast, shortDate } from '@/lib/client';
 
+const THEMES = [
+  ['dark', 'Dark Mode (Bawaan)'],
+  ['light', 'Light Mode'],
+  ['system', 'System Default'],
+];
+
 export default function Settings() {
   const [me, setMe] = useState(null);
+  const [theme, setTheme] = useState('dark');
   const [f, setF] = useState({ old: '', next: '', again: '' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  useEffect(() => { api('/api/me').then((d) => d.username && setMe(d)); }, []);
+
+  useEffect(() => {
+    api('/api/me').then((d) => d.username && setMe(d));
+    try { setTheme(localStorage.getItem('bscTheme') || 'dark'); } catch {}
+  }, []);
+
+  const changeTheme = (val) => {
+    setTheme(val);
+    document.documentElement.dataset.theme = val;
+    try { localStorage.setItem('bscTheme', val); } catch {}
+  };
+
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
   const save = async (e) => {
@@ -28,9 +46,24 @@ export default function Settings() {
         {me && (
           <div className="card who">
             <Avatar name={me.username} />
-            <div><b>{me.username}</b><div className="mut small">Username berganti otomatis {shortDate(me.next_rotation)} WIB</div></div>
+            <div>
+              <b>{me.username}</b> {me.is_testing && <span className="tag ok">Akun Testing</span>}
+              <div className="mut small">Username berganti otomatis {shortDate(me.next_rotation)} WIB</div>
+            </div>
           </div>
         )}
+
+        <div className="card">
+          <h3>Tampilan Tema</h3>
+          <div className="row" style={{ marginBottom: 0 }}>
+            {THEMES.map(([val, label]) => (
+              <button key={val} type="button" className={'chip' + (theme === val ? ' on' : '')} onClick={() => changeTheme(val)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <form className="card form" onSubmit={save}>
           <h3>Ganti password</h3>
           <label>Password lama<input className="in" type="password" autoComplete="current-password" value={f.old} onChange={set('old')} required /></label>
