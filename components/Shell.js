@@ -39,7 +39,8 @@ export default function Shell({ children }) {
   const boot = useCallback(async () => {
     const me = await api('/api/me?full=1');
     if (!me.username) {
-      if (!me.needVerify && !me.banned) { setMessage(me.error || 'Gagal memuat'); setState('error'); }
+      if (me.maintenance) { setMessage(me.error || 'Website sedang maintenance'); setState('maintenance'); }
+      else if (!me.needVerify && !me.banned) { setMessage(me.error || 'Gagal memuat'); setState('error'); }
       return;
     }
     setState('ok'); setUnread(me.unread); setDefaultPw(me.default_password && !pwDismissed());
@@ -99,6 +100,15 @@ export default function Shell({ children }) {
 
       <main className="col">
         {show ? children
+          : state === 'maintenance' ? (
+            <div className="empty">
+              <h2>Sedang Maintenance</h2>
+              <p>{message}</p>
+              <div className="row center" style={{ marginTop: 16 }}>
+                <button className="bt" onClick={() => setState('guest')}>Masuk dengan Akun Testing</button>
+              </div>
+            </div>
+          )
           : state === 'error' ? <div className="empty"><h2>{message}</h2></div>
           : state === 'banned' ? (
             <div className="empty">
