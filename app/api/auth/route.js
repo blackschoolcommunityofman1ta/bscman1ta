@@ -25,6 +25,9 @@ export const POST = safe(async (req) => {
     return fail(`NIS ini diblokir${until}. Hubungi admin lewat tombol chat.`, 403);
   }
   let account = found.account;
+  if (found.maintenance && !account?.is_testing) {
+    return fail(found.maintenance_message || 'Website sedang dalam pemeliharaan. Hanya akun testing yang dapat masuk.', 503);
+  }
   if (!account && password === nis) {
     const created = await rpc('bsc_create_account', { p_nis: nis, p_hash: hashPassword(password), p_ip: ip });
     if (created) { setUser(created.id, created.sv); return json({ ok: true }); }
