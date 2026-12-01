@@ -45,11 +45,11 @@ export default function Verify({ onDone }) {
     <div className="gate">
       <form className="md wl" onSubmit={go}>
         <img src="/ikon.png" alt="" width="64" height="64" />
-        <h2>Verifikasi NIS</h2>
-        <p className="mut">Masukkan NIS dan selesaikan verifikasi robot. NIS disimpan untuk akunmu dan dapat dilihat admin.</p>
+        <h2>Verifikasi NIS (Nomor Induk Siswa)</h2>
+        <p className="mut">Masukkan NIS dan selesaikan verifikasi robot. NIS disimpan untuk akunmu dan 1 NIS hanya dapat digunakan untuk 1 akun.</p>
         <input className="in full" inputMode="numeric" autoComplete="username" maxLength={6} value={nis} onChange={(e) => setNis(e.target.value.replace(/\D/g, ''))} placeholder="NIS" aria-label="NIS" />
         <input className="in full" type="password" autoComplete="current-password" maxLength={100} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Password" />
-        <p className="mut small">Pertama kali masuk? Password sama dengan NIS. Lupa password? Hubungi admin lewat tombol chat di kiri bawah.</p>
+        <p className="mut small">Password sama dengan NIS saat pertama kali masuk. Lupa password? Hubungi admin melalui tombol chat di kiri bawah untuk permintaan reset password, sertakan NIS yang terdaftar dengan akun.</p>
         <div ref={box} className="ts" style={{ minHeight: key ? 65 : 0 }} />
         {nis.length === 6 && !NIS_RE.test(nis) && <p className="err">Format NIS tidak valid</p>}
         {err && <p className="err">{err}</p>}
