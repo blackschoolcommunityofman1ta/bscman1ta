@@ -12,7 +12,7 @@ export const GET = safe(async (req) => {
   return json(await rpc('bsc_admin_data'));
 });
 
-const ACTIONS = ['delete_post', 'delete_comment', 'dismiss_post', 'dismiss_comment', 'notice', 'delnotice', 'delthread',
+const ACTIONS = ['delete_post', 'delete_comment', 'dismiss_post', 'dismiss_comment', 'notice', 'delnotice', 'reply_notice', 'delnotice_comment', 'delthread',
   'block_nis', 'unblock_nis', 'reset_password', 'new_username', 'set_nis', 'delete_account'];
 const ALLOWED_DAYS = [1, 3, 7, 14, 30, 90, 180, 365];
 
@@ -38,7 +38,7 @@ export const POST = safe(async (req) => {
 
   const id = b.id == null ? '' : String(b.id);
   let text = String(b.text || '').trim().slice(0, 1000);
-  if (b.action === 'notice' && !text) return fail('Pemberitahuan kosong');
+  if ((b.action === 'notice' || b.action === 'reply_notice') && !text) return fail('Pesan kosong');
   if (b.action === 'block_nis' && !NIS_RE.test(id)) return fail('NIS tidak valid');
   if (b.action === 'set_nis' && !NIS_RE.test(text)) return fail('NIS tidak valid');
   const rawDays = b.days == null || b.days === '' ? null : Math.floor(Number(b.days));
