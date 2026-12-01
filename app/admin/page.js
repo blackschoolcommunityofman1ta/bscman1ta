@@ -112,16 +112,16 @@ function Login({ onDone }) {
 function ControlPanel({ settings, accountsData, act }) {
   const [maintenance, setMaintenance] = useState(!!settings?.maintenance);
   const [msg, setMsg] = useState(settings?.message || 'Website sedang dalam pemeliharaan. Silakan coba beberapa saat lagi.');
+  const [dirty, setDirty] = useState(false);
   const [testNis, setTestNis] = useState('');
   const [testPw, setTestPw] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (settings) {
-      setMaintenance(!!settings.maintenance);
-      if (settings.message) setMsg(settings.message);
-    }
-  }, [settings]);
+    if (!settings) return;
+    setMaintenance(!!settings.maintenance);
+    if (!dirty && settings.message) setMsg(settings.message);
+  }, [settings?.maintenance, settings?.message, dirty]);
 
   const saveStatus = async (nextState, customToast) => {
     if (busy) return;
@@ -131,7 +131,10 @@ function ControlPanel({ settings, accountsData, act }) {
       customToast || (nextState ? 'Mode maintenance diaktifkan' : 'Website kembali dapat digunakan')
     );
     setBusy(false);
-    if (ok) setMaintenance(nextState);
+    if (ok) {
+      setMaintenance(nextState);
+      setDirty(false);
+    }
   };
 
   const createTesting = async (e) => {
@@ -165,7 +168,7 @@ function ControlPanel({ settings, accountsData, act }) {
             style={{ minHeight: 74, marginTop: 6 }}
             maxLength={300}
             value={msg}
-            onChange={(e) => setMsg(e.target.value)}
+            onChange={(e) => { setMsg(e.target.value); setDirty(true); }}
             placeholder="Tulis pesan maintenance untuk pengunjung…"
           />
         </label>
