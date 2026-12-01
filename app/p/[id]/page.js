@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
-import { Avatar, Text, PageTitle } from '@/components/ui';
+import { Avatar, Text, LinkPreview, PageTitle } from '@/components/ui';
 import { PostActions } from '@/components/PostCard';
 import { CommentItem, ReplyBox } from '@/components/Comment';
 import { api, fullDate } from '@/lib/client';
@@ -37,6 +37,7 @@ export default function PostPage({ params }) {
       <article className="detail">
         <div className="who"><Avatar name={p.author} /><b>{p.author}</b></div>
         <p className="big"><Text t={p.content} /></p>
+        <LinkPreview text={p.content} />
         <div className="mut">{fullDate(p.created_at)}</div>
         <Countdown until={p.expires_at} onEnd={load} />
         <div className="stats">
