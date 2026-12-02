@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Icon from '@/components/Icon';
+import PostMedia from '@/components/PostMedia';
 import { Messages } from '@/components/ChatBubble';
-import { Text } from '@/components/ui';
+import { Text, LinkPreview } from '@/components/ui';
 import { toast, shortDate } from '@/lib/client';
 
 const req = async (query = '', body) => {
@@ -256,7 +257,9 @@ function Items({ list, act }) {
       {list.map((x) => (
         <div className="card" key={x.type + x.id}>
           <div><b>{x.author}</b> <span className="mut small">({x.nis || '-'}) · {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span></div>
-          <div className="pre"><Text t={x.content} /></div>
+          {x.content && <div className="pre"><Text t={x.content} /></div>}
+          {x.media_url && <PostMedia post={x} />}
+          <LinkPreview text={x.content} />
           {x.reasons && <div className="mut small">Dilaporkan {x.reasons.length}×: {[...new Set(x.reasons)].join(', ')}</div>}
           <div className="row">
             <button className="bt d" onClick={() => confirm('Hapus?') && act({ action: 'delete_' + x.type, id: x.id }, 'Dihapus')}>Hapus</button>
