@@ -1,4 +1,4 @@
-import { rpc, json, fail, safe, isAdmin, setAdmin, clearAdmin, adminLogin, hashPassword, ipHash, tooMany, hit } from '@/lib/server';
+import { rpc, json, fail, safe, isAdmin, setAdmin, clearAdmin, adminLogin, hashPassword, ipHash, tooMany, hit, removeMediaFiles } from '@/lib/server';
 import { NIS_RE } from '@/lib/shared';
 export const dynamic = 'force-dynamic';
 
@@ -54,6 +54,17 @@ export const POST = safe(async (req) => {
     if (!acc) return fail('Akun tidak ditemukan', 404);
     text = hashPassword(acc.nis); // password kembali sama dengan NIS
   }
+
+  let mediaPaths = [];
+  if (b.action === 'delete_post') {
+    mediaPaths = await rpc('bsc_media_paths_for', { p_kind: 'post', p_id: id });
+  } else if (b.action === 'delete_account') {
+    mediaPaths = await rpc('bsc_media_paths_for', { p_kind: 'user', p_id: id });
+  }
+
   const error = await rpc('bsc_admin_action', { p_action: b.action, p_id: id, p_text: text, p_days: rawDays });
-  return error ? fail(error) : json({ ok: true });
+  if (error) return fail(error);
+
+  if (mediaPaths?.length) await removeMediaFiles(mediaPaths);
+  return json({ ok: true });
 });
