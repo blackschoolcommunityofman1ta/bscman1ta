@@ -201,8 +201,11 @@ function ControlPanel({ settings, accountsData, act }) {
       </div>
 
       <div className="card">
-        <h3>Akun Testing ({testingAccounts.length})</h3>
-        <p className="mut small">Akun testing tetap bisa login dan menggunakan seluruh fitur website kapan pun meskipun status website sedang maintenance.</p>
+        <div className="row" style={{ justifyContent: 'space-between', marginTop: 0 }}>
+          <h3 style={{ margin: 0 }}>Akun Testing ({testingAccounts.length})</h3>
+          <a className="bt" href="/testing" target="_blank" rel="noopener noreferrer">Buka halaman /testing</a>
+        </div>
+        <p className="mut small">Akun testing dapat masuk kapan pun melalui halaman khusus <a className="ln" href="/testing" target="_blank" rel="noopener noreferrer">/testing</a> meskipun status website sedang maintenance.</p>
         <form className="row" onSubmit={createTesting}>
           <input
             className="in"
