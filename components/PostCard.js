@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Icon from './Icon';
+import PostMedia from './PostMedia';
 import { Avatar, Text, LinkPreview, Report, Modal } from './ui';
 import { api, ago, toast } from '@/lib/client';
 
@@ -19,7 +20,7 @@ export function PostActions({ post: p, update, onDeleted, onComment, showCounts 
   const share = async () => {
     const url = location.origin + '/p/' + p.id;
     try {
-      if (navigator.share) await navigator.share({ title: 'Black School Community', text: p.content.slice(0, 100), url });
+      if (navigator.share) await navigator.share({ title: 'Black School Community', text: (p.content || 'Lihat kiriman media').slice(0, 100), url });
       else { await navigator.clipboard.writeText(url); toast('Tautan disalin'); }
     } catch { return; } // dibatalkan pengguna
     await api('/api/react', { post_id: p.id, kind: 'share' });
@@ -60,7 +61,7 @@ export function PostActions({ post: p, update, onDeleted, onComment, showCounts 
 export default function PostCard({ post: p, update, onDeleted }) {
   const router = useRouter();
   const open = (e) => {
-    if (e.target.closest('a,button') || String(getSelection())) return;
+    if (e.target.closest('a,button,video,.pm') || String(getSelection())) return;
     router.push('/p/' + p.id);
   };
   return (
@@ -68,8 +69,9 @@ export default function PostCard({ post: p, update, onDeleted }) {
       <Avatar name={p.author} />
       <div className="pb">
         <div className="ph"><b>{p.author}</b><Link className="mut tm" href={'/p/' + p.id}>· {ago(p.created_at)}</Link></div>
-        <p><Text t={p.content} /></p>
-        <LinkPreview text={p.content} />
+        {p.content && <p><Text t={p.content} /></p>}
+        <PostMedia post={p} />
+        {!p.media_url && <LinkPreview text={p.content} />}
         <PostActions post={p} update={update} onDeleted={onDeleted} onComment={() => router.push('/p/' + p.id + '?balas=1')} />
       </div>
     </article>
