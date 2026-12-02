@@ -11,6 +11,7 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 export default function TestingLoginPage() {
   const router = useRouter();
   const [me, setMe] = useState(null);
+  const [maintMsg, setMaintMsg] = useState('');
   const [checked, setChecked] = useState(false);
   const [nis, setNis] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +24,7 @@ export default function TestingLoginPage() {
   useEffect(() => {
     api('/api/me').then((d) => {
       if (d?.username) setMe(d);
+      if (d?.maintenance && d?.error) setMaintMsg(d.error);
       setChecked(true);
     });
   }, []);
@@ -63,6 +65,12 @@ export default function TestingLoginPage() {
     };
   }, [checked, me]);
 
+  const resetTurnstile = () => {
+    if (widRef.current !== null && window.turnstile) {
+      try { window.turnstile.reset(widRef.current); setToken(''); } catch {}
+    }
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     if (!NIS_RE.test(nis)) return setErr('Format NIS tidak valid');
@@ -72,13 +80,25 @@ export default function TestingLoginPage() {
     setBusy(true);
     setErr('');
     const r = await api('/api/auth', { nis, password, token });
-    setBusy(false);
 
     if (r.error) {
-      setErr(r.error);
-      if (widRef.current !== null && window.turnstile) {
-        try { window.turnstile.reset(widRef.current); setToken(''); } catch {}
+      setBusy(false);
+      resetTurnstile();
+      if (r.maintenance || (maintMsg && r.error === maintMsg)) {
+        setErr('Akses ditolak.');
+      } else {
+        setErr(r.error);
       }
+      return;
+    }
+
+    const check = await api('/api/me');
+    setBusy(false);
+
+    if (!check?.is_testing) {
+      await api('/api/auth', null, 'DELETE');
+      resetTurnstile();
+      setErr('Akses ditolak.');
       return;
     }
 
@@ -153,12 +173,4 @@ export default function TestingLoginPage() {
             </label>
             {SITE_KEY && <div className="ts" ref={tsRef} />}
             {err && <p className="err">{err}</p>}
-            <button className="pill" disabled={busy || nis.length !== 6 || !password}>
-              {busy ? 'Memeriksa…' : 'Masuk Akun Testing'}
-            </button>
-          </form>
-        )}
-      </div>
-    </>
-  );
-}
+            <button className="pill" disabled={busy || nis.length
