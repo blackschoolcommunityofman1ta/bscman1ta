@@ -154,7 +154,7 @@ export default function TestingLoginPage() {
                 autoComplete="username"
                 value={nis}
                 onChange={(e) => setNis(e.target.value.replace(/\D/g, ''))}
-                placeholder="Masukkan 6 digit NIS"
+                placeholder="Masukkan Username Akun Testing"
                 required
               />
             </label>
@@ -173,4 +173,12 @@ export default function TestingLoginPage() {
             </label>
             {SITE_KEY && <div className="ts" ref={tsRef} />}
             {err && <p className="err">{err}</p>}
-            <button className="pill" disabled={busy || nis.length
+            <button className="pill" disabled={busy || nis.length !== 6 || !password}>
+              {busy ? 'Memeriksa…' : 'Masuk Akun Testing'}
+            </button>
+          </form>
+        )}
+      </div>
+    </>
+  );
+}
