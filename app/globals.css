@@ -63,12 +63,12 @@ h1,h2,h3{line-height:1.25}
 .reply{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
 
 /* pratinjau link */
-.lp{display:block;margin:8px 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;background:var(--card);transition:.15s}
+.lp{display:block;max-width:520px;margin:8px 0 10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;text-decoration:none;color:inherit;background:var(--card);transition:.15s}
 .lp:hover{border-color:var(--ac)}
-.lp-img{display:block;width:100%;max-height:240px;object-fit:cover;background:var(--bg);border-bottom:1px solid var(--line)}
+.lp-img{display:block;width:100%;aspect-ratio:16/9;max-height:290px;object-fit:cover;background:var(--bg);border-bottom:1px solid var(--line)}
 .lp-body{padding:10px 12px}
 .lp-dom{font-size:.75rem;color:var(--mut);margin-bottom:2px}
-.lp-title{font-weight:700;font-size:.94rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lp-title{font-weight:700;font-size:.94rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lp-desc{font-size:.83rem;color:var(--mut);margin-top:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
 /* notifikasi */
@@ -180,26 +180,35 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
 /* HP kecil */
 @media (max-width:359px){.brand b{font-size:.9rem}.nav a{font-size:.58rem}}
 
-/* tablet */
+/* tablet & desktop: kolom terpusat rapi */
 @media (min-width:640px){
-  :root{--w:100%;--nav:66px;--edge:18px}
+  :root{--w:640px;--nav:64px;--edge:18px}
   body{font-size:16px}
+  .col,.hd,.nav{border-inline:1px solid var(--line)}
   .nav a,.nav button{font-size:.75rem}
   .bd{align-items:flex-start;padding:6vh 12px}
   .md{border-radius:16px;animation:pop .25s both}
   .app.admin{--w:100%}
+  .app.admin .col,.app.admin .hd,.app.admin .nav{border-inline:0}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .split{grid-template-columns:260px minmax(0,1fr)}
   .split .pane,.split.has .pane{display:flex;border-left:1px solid var(--line)}.split.has .threads{display:block}
   .split .back{display:none}
 }
-@media (min-width:768px){:root{--w:100%}.app.admin{--w:100%}}
-/* desktop */
+@media (min-width:820px){
+  .fab{right:max(18px,calc((100vw - var(--w))/2 - 74px))}
+  .bubble{left:max(18px,calc((100vw - var(--w))/2 - 74px))}
+  .chat{left:max(18px,calc((100vw - var(--w))/2 - 74px))}
+}
 @media (min-width:1024px){
-  :root{--w:100%;--nav:60px}
+  :root{--w:660px;--nav:60px}
   .nav a,.nav button{flex-direction:row;gap:8px;font-size:.88rem}
   .nav .badge{position:static}
   .app.admin{--w:100%}
   .split{grid-template-columns:320px minmax(0,1fr)}
 }
-@media (min-width:1440px){:root{--w:100%}.app.admin{--w:100%}.app.admin .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:1440px){
+  :root{--w:680px}
+  .app.admin{--w:100%}
+  .app.admin .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
