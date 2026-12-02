@@ -146,7 +146,7 @@ export default function TestingLoginPage() {
               Halaman ini khusus digunakan untuk pengujian sistem. Hanya akun yang terdaftar sebagai <b>Akun Testing</b> yang dapat masuk saat maintenance berlangsung.
             </p>
             <label>
-              NIS Testing (6 digit)
+              Username
               <input
                 className="in"
                 inputMode="numeric"
@@ -154,7 +154,7 @@ export default function TestingLoginPage() {
                 autoComplete="username"
                 value={nis}
                 onChange={(e) => setNis(e.target.value.replace(/\D/g, ''))}
-                placeholder="Masukkan Username Akun Testing"
+                placeholder="Masukkan username akun testing"
                 required
               />
             </label>
