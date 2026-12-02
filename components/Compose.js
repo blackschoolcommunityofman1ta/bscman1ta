@@ -4,7 +4,7 @@ import Icon from './Icon';
 import { Avatar, Modal } from './ui';
 import { api, toast } from '@/lib/client';
 
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_MIME = [
   'image/jpeg',
   'image/jpg',
@@ -65,7 +65,7 @@ export default function Compose({ onClose, onDone }) {
       return;
     }
     if (f.size > MAX_BYTES) {
-      toast('Ukuran foto/video maksimal 5 MB');
+      toast('Ukuran foto/video maksimal 10 MB');
       return;
     }
     setFile(f);
@@ -209,9 +209,7 @@ export default function Compose({ onClose, onDone }) {
 
         {quota && !canUploadMedia && (
           <p className="mut small" style={{ margin: '6px 0', color: 'var(--ac)' }}>
-            {(quota.active || 0) >= 3
-              ? 'Kamu masih memiliki 3 postingan foto/video aktif. Hapus salah satu atau tunggu terhapus otomatis untuk mengunggah lagi (saat ini hanya bisa mengirim teks biasa).'
-              : 'Batas unggah maksimal 3 foto/video per hari sudah tercapai (saat ini hanya bisa mengirim teks biasa).'}
+            Kamu masih memiliki 5 postingan foto/video aktif. Hapus salah satu atau tunggu terhapus otomatis untuk mengunggah lagi (saat ini hanya bisa mengirim teks biasa).
           </p>
         )}
 
@@ -229,12 +227,12 @@ export default function Compose({ onClose, onDone }) {
               className="bt"
               disabled={busy || !canUploadMedia}
               onClick={() => fileRef.current?.click()}
-              title={canUploadMedia ? 'Unggah foto/video maksimal 5 MB' : 'Kuota foto/video sedang penuh'}
+              title={canUploadMedia ? 'Unggah foto/video maksimal 10 MB' : 'Kuota foto/video sedang penuh'}
             >
-              <Icon n="image" s={16} /> <span>Foto / Video (maks 5 MB)</span>
+              <Icon n="image" s={16} /> <span>Foto / Video (maks 10 MB)</span>
             </button>
             {quota && canUploadMedia && (
-              <span className="mut small">Sisa {quota.remaining}/3</span>
+              <span className="mut small">Sisa {quota.remaining}/5</span>
             )}
           </div>
 
