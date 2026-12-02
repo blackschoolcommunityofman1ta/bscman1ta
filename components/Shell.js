@@ -63,7 +63,7 @@ export default function Shell({ children }) {
   const path = usePathname() || '/';
   const router = useRouter();
   const admin = path.startsWith('/admin');
-  const open = path === '/rules'; // boleh dibaca tanpa login
+  const open = path === '/rules' || path === '/testing'; // boleh diakses tanpa login
   const [state, setState] = useState('loading'), [message, setMessage] = useState('');
   const [unread, setUnread] = useState(0), [toast, setToast] = useState('');
   const [notices, setNotices] = useState([]), [welcome, setWelcome] = useState(false);
@@ -85,11 +85,12 @@ export default function Shell({ children }) {
 
   useEffect(() => {
     const auth = (e) => { setState(e.detail.state); setMessage(e.detail.message || ''); };
+    const recheck = () => { setState('loading'); boot(); };
     const note = (e) => { setToast(e.detail); clearTimeout(window.__bscToast); window.__bscToast = setTimeout(() => setToast(''), 2800); };
     const read = () => setUnread(0), changed = () => setDefaultPw(false);
     const shouldPromptInstall = () => Date.now() - Number(ls.get('installLater') || 0) > 3 * 864e5;
     const bip = (e) => { e.preventDefault(); if (shouldPromptInstall()) setInstall(e); };
-    const events = { 'bsc-auth': auth, 'bsc-toast': note, 'bsc-read': read, 'bsc-password': changed, beforeinstallprompt: bip };
+    const events = { 'bsc-auth': auth, 'bsc-boot': recheck, 'bsc-toast': note, 'bsc-read': read, 'bsc-password': changed, beforeinstallprompt: bip };
     Object.entries(events).forEach(([k, f]) => addEventListener(k, f));
     if (isIosSafari() && shouldPromptInstall()) setInstall({ ios: true });
     if (!admin) boot();
@@ -136,11 +137,8 @@ export default function Shell({ children }) {
           : state === 'maintenance' ? (
             <div className="empty">
               <Hourglass />
-              <h2>Sedang Maintenance</h2>
+              <h2>Maintenance Sedang Berlangsung</h2>
               <p className="pre">{message}</p>
-              <div className="row center" style={{ marginTop: 16 }}>
-                <button className="bt" onClick={() => setState('guest')}>Masuk dengan Akun Testing</button>
-              </div>
             </div>
           )
           : state === 'error' ? <div className="empty"><h2>{message}</h2></div>
