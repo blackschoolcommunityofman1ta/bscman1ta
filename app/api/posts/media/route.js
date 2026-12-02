@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { db, rpc, json, fail, withUser } from '@/lib/server';
 export const dynamic = 'force-dynamic';
 
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = {
   'image/jpeg': { ext: 'jpg', kind: 'image' },
   'image/jpg': { ext: 'jpg', kind: 'image' },
@@ -26,14 +26,11 @@ export const POST = withUser(async (req, u) => {
 
   const info = ALLOWED_TYPES[mime];
   if (!info) return fail('Format file harus berupa foto (JPG, PNG, WEBP, GIF) atau video (MP4, WEBM, MOV).');
-  if (!size || size <= 0 || size > MAX_BYTES) return fail('Ukuran foto/video maksimal 5 MB.');
+  if (!size || size <= 0 || size > MAX_BYTES) return fail('Ukuran foto/video maksimal 10 MB.');
 
   const quota = await rpc('bsc_media_quota', { p_uid: u.id });
   if (!quota?.can_upload) {
-    if ((quota?.active || 0) >= 3) {
-      return fail('Kamu masih memiliki 3 postingan foto/video aktif. Hapus salah satu atau tunggu terhapus otomatis.');
-    }
-    return fail('Batas unggah maksimal 3 foto/video per hari sudah tercapai.');
+    return fail('Kamu masih memiliki 5 postingan foto/video aktif. Hapus salah satu atau tunggu terhapus otomatis.');
   }
 
   const path = `${u.id}/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.${info.ext}`;
