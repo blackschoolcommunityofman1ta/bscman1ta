@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Icon from '@/components/Icon';
+import PostMedia from '@/components/PostMedia';
 import { Avatar, Text, LinkPreview, PageTitle } from '@/components/ui';
 import { PostActions } from '@/components/PostCard';
 import { CommentItem, ReplyBox } from '@/components/Comment';
@@ -36,8 +37,9 @@ export default function PostPage({ params }) {
       <PageTitle title="Postingan" back />
       <article className="detail">
         <div className="who"><Avatar name={p.author} /><b>{p.author}</b></div>
-        <p className="big"><Text t={p.content} /></p>
-        <LinkPreview text={p.content} />
+        {p.content && <p className="big"><Text t={p.content} /></p>}
+        <PostMedia post={p} />
+        {!p.media_url && <LinkPreview text={p.content} />}
         <div className="mut">{fullDate(p.created_at)}</div>
         <Countdown until={p.expires_at} onEnd={load} />
         <div className="stats">
