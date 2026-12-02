@@ -1,4 +1,4 @@
-import { json, fail, withUser } from '@/lib/server';
+import { json, fail, safe, withUser, isAdmin } from '@/lib/server';
 export const dynamic = 'force-dynamic';
 
 const cache = new Map();
@@ -125,7 +125,7 @@ const extractMeta = (html, baseUrl) => {
   };
 };
 
-export const GET = withUser(async (req) => {
+const handlePreview = async (req) => {
   const raw = (new URL(req.url).searchParams.get('url') || '').trim();
   if (!raw || raw.length > 500) return fail('URL tidak valid');
   const normalized = /^www\./i.test(raw) ? 'https://' + raw : raw;
@@ -176,4 +176,9 @@ export const GET = withUser(async (req) => {
   } finally {
     clearTimeout(timer);
   }
+};
+
+export const GET = safe(async (req) => {
+  if (isAdmin()) return handlePreview(req);
+  return withUser((r) => handlePreview(r))(req);
 });
