@@ -5,7 +5,10 @@ import { api, toast, shortDate } from '@/lib/client';
 
 export function Messages({ list, mine }) {
   const end = useRef(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [list.length]);
+  const lastId = list[list.length - 1]?.id;
+  useEffect(() => {
+    if (lastId != null) end.current?.scrollIntoView({ block: 'nearest' });
+  }, [lastId]);
   return (
     <>
       {list.map((m) => (
@@ -26,10 +29,18 @@ export default function ChatBubble() {
     const d = await api('/api/chat' + (open ? '?open=1' : ''));
     if (d.messages) { setList(d.messages); setUnread(d.unread); }
   }, [open]);
+
   useEffect(() => {
     load();
-    const i = setInterval(() => { if (!document.hidden) load(); }, open ? 5000 : 45000);
-    return () => clearInterval(i);
+    const onVis = () => { if (!document.hidden) load(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
+    const i = setInterval(() => { if (!document.hidden) load(); }, open ? 3000 : 12000);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
+    };
   }, [load, open]);
 
   const send = async (e) => {
