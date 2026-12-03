@@ -8,6 +8,12 @@ import { PostActions } from '@/components/PostCard';
 import { CommentItem, ReplyBox } from '@/components/Comment';
 import { api, fullDate } from '@/lib/client';
 
+const isBusyInteracting = () => {
+  if (typeof document === 'undefined') return false;
+  if (document.querySelector('.bd, .lb')) return true;
+  return [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
+};
+
 function Countdown({ until, onEnd }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -24,13 +30,33 @@ function Countdown({ until, onEnd }) {
 export default function PostPage({ params }) {
   const router = useRouter();
   const [d, setD] = useState(null);
-  const load = useCallback(async () => setD(await api('/api/posts?id=' + encodeURIComponent(params.id))), [params.id]);
-  useEffect(() => { load(); }, [load]);
+  const load = useCallback(async (silent = false) => {
+    const res = await api('/api/posts?id=' + encodeURIComponent(params.id));
+    if (silent && res?.error && !res.post && res.error.startsWith('Server:')) return;
+    setD(res);
+  }, [params.id]);
+
+  useEffect(() => { load(false); }, [load]);
+
+  useEffect(() => {
+    const tick = () => {
+      if (document.hidden || isBusyInteracting()) return;
+      load(true);
+    };
+    const i = setInterval(tick, 6000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
+  }, [load]);
 
   if (!d) return <><PageTitle title="Postingan" back /><div className="sp" /></>;
   if (!d.post) return <><PageTitle title="Postingan" back /><div className="empty">{d.error}</div></>;
   const p = d.post;
-  const update = (post) => { setD((x) => ({ ...x, post })); if (post.refresh) load(); };
+  const update = (post) => { setD((x) => ({ ...x, post })); if (post.refresh) load(true); };
 
   return (
     <>
@@ -41,15 +67,15 @@ export default function PostPage({ params }) {
         <PostMedia post={p} />
         {!p.media_url && <LinkPreview text={p.content} />}
         <div className="mut">{fullDate(p.created_at)}</div>
-        <Countdown until={p.expires_at} onEnd={load} />
+        <Countdown until={p.expires_at} onEnd={() => load(true)} />
         <div className="stats">
           <span><b>{p.comments}</b> Komentar</span><span><b>{p.likes}</b> Suka</span>
           <span><b>{p.saves}</b> Markah</span><span><b>{p.shares}</b> Dibagikan</span>
         </div>
         <PostActions post={p} update={update} showCounts={false} onDeleted={() => router.push('/')} onComment={() => document.getElementById('balas')?.focus()} />
       </article>
-      <ReplyBox postId={p.id} to={p.author} onSent={load} />
-      {d.replies.map((c) => <CommentItem key={c.id} c={c} />)}
+      <ReplyBox postId={p.id} to={p.author} onSent={() => load(true)} />
+      {d.replies.map((c) => <CommentItem key={c.id} c={c} onDeleted={() => load(true)} />)}
       {d.replies.length === 0 && <div className="empty">Belum ada komentar.</div>}
     </>
   );
