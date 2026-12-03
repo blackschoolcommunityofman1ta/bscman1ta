@@ -28,7 +28,7 @@ function NoticeCard({ x, onSent }) {
         <div style={{ borderTop: '1px solid var(--line)', marginTop: 12, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
           {comments.map((c) => (
             <div key={c.id} style={{ display: 'flex', gap: 10 }}>
-              <Avatar name={c.author} size="s" />
+              <Avatar name={c.author} s />
               <div className="pb">
                 <div className="ph">
                   <b>{c.author}</b>
@@ -68,10 +68,23 @@ function NoticeCard({ x, onSent }) {
 export default function Notices() {
   const [l, setL] = useState(null);
   const load = useCallback(() => {
-    api('/api/notices').then((d) => setL(d.notices || []));
+    api('/api/notices').then((d) => {
+      if (d?.notices) setL(d.notices);
+    });
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const tick = () => { if (!document.hidden) load(); };
+    const i = setInterval(tick, 10000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
+  }, [load]);
 
   return (
     <>
