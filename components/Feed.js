@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import PostCard from './PostCard';
-import Compose from './Compose';
+import Compose, { InlineCompose } from './Compose';
 import { PageTitle } from './ui';
 import { api, toast } from '@/lib/client';
 
@@ -87,13 +87,16 @@ export default function Feed({ saved }) {
       if (document.hidden || compose || isBusyInteracting()) return;
       load(true);
     };
+    const onCreated = () => load(false);
     const i = setInterval(tick, 8000);
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('focus', tick);
+    window.addEventListener('bsc-post-created', onCreated);
     return () => {
       clearInterval(i);
       document.removeEventListener('visibilitychange', tick);
       window.removeEventListener('focus', tick);
+      window.removeEventListener('bsc-post-created', onCreated);
     };
   }, [load, compose]);
 
@@ -124,7 +127,7 @@ export default function Feed({ saved }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Pencarian dibuka lewat ikon di kanan atas
+  // Pencarian mobile dibuka lewat ikon di kanan atas header mobile
   useEffect(() => {
     if (saved) return;
     if (window.__bscSearch) { window.__bscSearch = false; setSearch(true); }
@@ -139,7 +142,18 @@ export default function Feed({ saved }) {
 
   return (
     <>
-      {saved && <PageTitle title="Tersimpan" />}
+      {saved ? <PageTitle title="Tersimpan" /> : <div className="pt desk-only"><h1>Beranda</h1></div>}
+
+      {!saved && (
+        <div className="desk-only" style={{ flexDirection: 'column' }}>
+          <InlineCompose
+            onDone={() => {
+              load(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        </div>
+      )}
 
       {pending.length > 0 && (
         <div
@@ -176,7 +190,7 @@ export default function Feed({ saved }) {
       )}
 
       {search && (
-        <div className="sbw"><div className="sb">
+        <div className="sbw mob-only" style={{ display: 'block' }}><div className="sb">
           <Icon n="search" s={18} />
           <input ref={input} value={q} maxLength={50} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && close()} placeholder="Cari postingan atau anonim_123456" aria-label="Cari" />
           <button className="ib" aria-label="Tutup pencarian" onClick={close}><Icon n="x" s={16} /></button>
@@ -185,7 +199,7 @@ export default function Feed({ saved }) {
       {posts === null && <div className="sp" />}
       {posts?.length === 0 && <div className="empty">{q.trim() ? 'Tidak ada hasil pencarian.' : saved ? 'Belum ada postingan tersimpan.' : 'Belum ada postingan. Tekan + untuk jadi yang pertama.'}</div>}
       {posts?.map((p) => <PostCard key={p.id} post={p} update={update} onDeleted={() => load(true)} />)}
-      <button className="fab" aria-label="Buat postingan" onClick={() => setCompose(true)}><Icon n="plus" s={28} /></button>
+      <button className="fab mob-only" aria-label="Buat postingan" onClick={() => setCompose(true)}><Icon n="plus" s={26} /></button>
       {compose && (
         <Compose
           onClose={() => setCompose(false)}
