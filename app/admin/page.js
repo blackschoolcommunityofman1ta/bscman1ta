@@ -53,6 +53,8 @@ export default function Admin() {
     setD(x);
   }, []);
 
+  const reloadQuiet = useCallback(() => load(true), [load]);
+
   const loadAccounts = useCallback(async (silent = false) => {
     const x = await req('?view=accounts');
     if (x.accounts) setAcc(x);
@@ -126,7 +128,6 @@ export default function Admin() {
 
   return (
     <div className="admin-layout">
-      {/* Kolom Kiri Desktop & Tablet: Sidebar Menu */}
       <aside className="lside desk-only" aria-label="Menu admin">
         <div className="lside-top">
           <div className="lside-brand">
@@ -166,7 +167,6 @@ export default function Admin() {
         </button>
       </aside>
 
-      {/* Kolom Kanan Desktop & Tablet: Isi Halaman Menu Aktif */}
       <div className="admin-content">
         {inspected ? (
           <AdminPostDetail
@@ -197,14 +197,13 @@ export default function Admin() {
                 onOpenItem={(item) => openOriginalPost(item.post_id, item.type === 'comment' ? item.id : null)}
               />
             )}
-            {tab === 'threads' && <Chats threads={d.threads} act={act} reload={() => load(true)} />}
+            {tab === 'threads' && <Chats threads={d.threads} act={act} reload={reloadQuiet} />}
             {tab === 'accounts' && <Accounts data={acc} act={act} />}
             {tab === 'settings' && <ControlPanel settings={d.settings} accountsData={acc} act={act} />}
           </>
         )}
       </div>
 
-      {/* Navigasi Bawah Mobile: Liquid Glass */}
       <nav className="nav mob-glass cols-6 mob-only" aria-label="Menu admin">
         <div
           className="nav-indicator"
@@ -304,7 +303,7 @@ function AdminPosts({ list, act, onOpenPost }) {
                 <div className="ph" style={{ justifyContent: 'space-between' }}>
                   <div className="ph">
                     <b>{p.author}</b>
-                    <span className="mut small">({p.nis || '-'}) · {ago(p.created_at)}</span>
+                    <span className="mut small">{p.nis || '-'} · {ago(p.created_at)}</span>
                   </div>
                   <button
                     type="button"
@@ -356,7 +355,7 @@ function AdminReports({ list, act, onOpenItem }) {
           <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
             <div>
               <b>{x.author}</b>{' '}
-              <span className="mut small">({x.nis || '-'}) · {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span>
+              <span className="mut small">{x.nis || '-'} · {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span>
             </div>
             <span className="tag ok">Buka asli</span>
           </div>
@@ -558,7 +557,7 @@ function AdminPostDetail({ postId, highlightCommentId, onBack, act }) {
                       <div className="ph" style={{ justifyContent: 'space-between' }}>
                         <div className="ph">
                           <b>{c.author}</b>
-                          <span className="mut small">({c.nis || '-'}) · {ago(c.created_at)}</span>
+                          <span className="mut small">{c.nis || '-'} · {ago(c.created_at)}</span>
                           {isHighlighted && <span className="tag ok">Dilaporkan</span>}
                         </div>
                         <button type="button" className="bt d" onClick={() => deleteCommentHere(c.id)}>
@@ -691,7 +690,7 @@ function ControlPanel({ settings, accountsData, act }) {
             maxLength={6}
             value={testNis}
             onChange={(e) => setTestNis(e.target.value.replace(/\D/g, ''))}
-            placeholder="NIS akun testing (6 digit)"
+            placeholder="NIS akun testing 6 digit"
             aria-label="NIS akun testing"
           />
           <input
@@ -700,7 +699,7 @@ function ControlPanel({ settings, accountsData, act }) {
             maxLength={100}
             value={testPw}
             onChange={(e) => setTestPw(e.target.value)}
-            placeholder="Password (kosong = sama dengan NIS)"
+            placeholder="Password jika dikosongkan sama dengan NIS"
             aria-label="Password akun testing"
           />
           <button className="pill" disabled={testNis.length !== 6 || busy}>Buat Akun Testing</button>
@@ -712,11 +711,11 @@ function ControlPanel({ settings, accountsData, act }) {
           <div className="grid" style={{ padding: '6px 0 0' }}>
             {testingAccounts.map((a) => (
               <div className="card" key={a.id} style={{ background: 'var(--card)' }}>
-                <div><b>{a.username}</b> <span className="mut small">({a.nis})</span> <span className="tag ok">Testing</span></div>
+                <div><b>{a.username}</b> <span className="mut small">{a.nis}</span> <span className="tag ok">Testing</span></div>
                 <div className="mut small">Dibuat {shortDate(a.created_at)} · Aktif {shortDate(a.last_seen)}</div>
                 <div className="row">
                   <button className="bt" onClick={() => act({ action: 'toggle_testing', id: a.id }, 'Status akun testing dicabut')}>Cabut status testing</button>
-                  <button className="bt d" onClick={() => confirm(`Hapus akun testing ${a.username} (${a.nis})?`) && act({ action: 'delete_account', id: a.id }, 'Akun dihapus')}>Hapus akun</button>
+                  <button className="bt d" onClick={() => confirm(`Hapus akun testing ${a.username} - ${a.nis}?`) && act({ action: 'delete_account', id: a.id }, 'Akun dihapus')}>Hapus akun</button>
                 </div>
               </div>
             ))}
@@ -793,7 +792,7 @@ function Notices({ list, act }) {
               {x.comments.map((c) => (
                 <div key={c.id} style={{ background: 'var(--card)', borderRadius: 10, padding: 10 }}>
                   <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
-                    <div><b>{c.author}</b> <span className="mut small">({c.nis || '-'}) · {shortDate(c.created_at)}</span></div>
+                    <div><b>{c.author}</b> <span className="mut small">{c.nis || '-'} · {shortDate(c.created_at)}</span></div>
                     <button className="bt d" onClick={() => confirm('Hapus komentar ini?') && act({ action: 'delnotice_comment', id: c.id }, 'Komentar dihapus')}>Hapus</button>
                   </div>
                   <div className="pre" style={{ marginTop: 4 }}><Text t={c.content} /></div>
@@ -814,7 +813,7 @@ function Notices({ list, act }) {
                       maxLength={500}
                       value={replies[c.id] || ''}
                       onChange={(e) => setReplies((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                      placeholder={`Balas ${c.author} (${c.nis || '-'})…`}
+                      placeholder={`Balas ${c.author}…`}
                     />
                     <button className="pill" disabled={!(replies[c.id] || '').trim()}>Balas</button>
                   </form>
@@ -830,15 +829,30 @@ function Notices({ list, act }) {
 
 function Chats({ threads, act, reload }) {
   const [id, setId] = useState(null), [list, setList] = useState([]), [t, setT] = useState('');
-  const load = useCallback(async () => {
+  const reloadRef = useRef(reload);
+  const lastLenRef = useRef(-1);
+
+  useEffect(() => {
+    reloadRef.current = reload;
+  }, [reload]);
+
+  const load = useCallback(async (markRead = false) => {
     if (!id) return;
     const x = await req('?thread=' + id);
-    if (x.messages) setList(x.messages);
+    if (x.messages) {
+      const changed = lastLenRef.current !== x.messages.length;
+      lastLenRef.current = x.messages.length;
+      setList(x.messages);
+      if (markRead || changed) reloadRef.current?.();
+    }
   }, [id]);
+
   useEffect(() => {
+    lastLenRef.current = -1;
     setList([]);
-    load().then(() => id && reload());
-    const tick = () => { if (!document.hidden) load(); };
+    if (!id) return;
+    load(true);
+    const tick = () => { if (!document.hidden) load(false); };
     const i = setInterval(tick, 2500);
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('focus', tick);
@@ -847,14 +861,14 @@ function Chats({ threads, act, reload }) {
       document.removeEventListener('visibilitychange', tick);
       window.removeEventListener('focus', tick);
     };
-  }, [id, load, reload]);
+  }, [id, load]);
 
   const send = async (e) => {
     e.preventDefault();
     if (!t.trim()) return;
     const text = t; setT('');
     if (!(await act({ action: 'reply', id, text }))) return setT(text);
-    load();
+    load(false);
   };
   const remove = async () => { if (confirm('Hapus percakapan ini?') && (await act({ action: 'delthread', id }))) setId(null); };
 
@@ -898,7 +912,7 @@ function Accounts({ data, act }) {
   const list = data.accounts.filter((a) => !term || a.nis.includes(term) || a.username.includes(term));
 
   const editNis = (a) => {
-    const n = prompt(`NIS baru untuk ${a.username} (sekarang ${a.nis}). Password tidak berubah.`, a.nis);
+    const n = prompt(`NIS baru untuk ${a.username} - saat ini ${a.nis}. Password tidak berubah.`, a.nis);
     if (n && n !== a.nis) act({ action: 'set_nis', id: a.id, text: n }, 'NIS diubah');
   };
   const openBlockNis = (value, username = '') => {
@@ -925,17 +939,17 @@ function Accounts({ data, act }) {
       <div className="grid">
         {list.map((a) => (
           <div className="card" key={a.id}>
-            <div><b>{a.username}</b> <span className="mut small">({a.nis})</span> {a.is_testing && <span className="tag ok">Testing</span>}</div>
+            <div><b>{a.username}</b> <span className="mut small">{a.nis}</span> {a.is_testing && <span className="tag ok">Testing</span>}</div>
             <div className="mut small">Dibuat {shortDate(a.created_at)} · Aktif {shortDate(a.last_seen)} · {a.posts} postingan</div>
             <div className="row">
               <button className="bt" onClick={() => editNis(a)}>Ubah NIS</button>
-              <button className="bt" onClick={() => confirm(`Reset password ${a.username} (${a.nis}) menjadi NIS?`) && act({ action: 'reset_password', id: a.id }, 'Password direset ke NIS')}>Reset password</button>
+              <button className="bt" onClick={() => confirm(`Reset password ${a.username} - ${a.nis} menjadi NIS?`) && act({ action: 'reset_password', id: a.id }, 'Password direset ke NIS')}>Reset password</button>
               <button className="bt" onClick={() => confirm('Ganti username sekarang?') && act({ action: 'new_username', id: a.id }, 'Username diganti')}>Ganti username</button>
               <button className="bt" onClick={() => act({ action: 'toggle_testing', id: a.id }, a.is_testing ? 'Status testing dicabut' : 'Dijadikan akun testing')}>
                 {a.is_testing ? 'Cabut Testing' : 'Jadikan Testing'}
               </button>
               <button className="bt d" onClick={() => openBlockNis(a.nis, a.username)}>Blokir NIS</button>
-              <button className="bt d" onClick={() => confirm(`Hapus akun ${a.username} (${a.nis}) beserta semua postingan dan komentarnya? Tidak bisa dibatalkan.`) && act({ action: 'delete_account', id: a.id }, 'Akun dihapus')}>Hapus akun</button>
+              <button className="bt d" onClick={() => confirm(`Hapus akun ${a.username} - ${a.nis} beserta semua postingan dan komentarnya? Tidak bisa dibatalkan.`) && act({ action: 'delete_account', id: a.id }, 'Akun dihapus')}>Hapus akun</button>
             </div>
           </div>
         ))}
@@ -962,7 +976,7 @@ function Accounts({ data, act }) {
       {blockTarget && (
         <div className="bd" onClick={() => !busy && setBlockTarget(null)}>
           <form className="md" onClick={(e) => e.stopPropagation()} onSubmit={submitBlockNis}>
-            <h3>Blokir NIS {blockTarget.nis}{blockTarget.username ? ` (${blockTarget.username})` : ''}</h3>
+            <h3>Blokir NIS {blockTarget.nis}{blockTarget.username ? ` · ${blockTarget.username}` : ''}</h3>
             <p className="mut small">Akun dengan NIS ini akan otomatis terhapus dan NIS tidak dapat dipakai membuat akun baru sampai durasi blokir berakhir atau dibuka oleh admin.</p>
             <div className="dur">
               <span className="mut">Pilih durasi blokir:</span>
@@ -972,7 +986,7 @@ function Accounts({ data, act }) {
                 </button>
               ))}
             </div>
-            <input className="in full" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Alasan blokir (opsional)" />
+            <input className="in full" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Alasan blokir jika ada" />
             <div className="mf">
               <button type="button" className="bt" disabled={busy} onClick={() => setBlockTarget(null)}>Batal</button>
               <button type="submit" className="pill red" disabled={busy}>Blokir NIS</button>
