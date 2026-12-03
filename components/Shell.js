@@ -5,10 +5,26 @@ import { usePathname, useRouter } from 'next/navigation';
 import Icon from './Icon';
 import Verify from './Verify';
 import ChatBubble from './ChatBubble';
-import { Modal, Text } from './ui';
+import Compose from './Compose';
+import SearchSidebar from './SearchSidebar';
+import { Avatar, Modal, Text } from './ui';
 import { api, emit } from '@/lib/client';
 
-const NAV = [['/', 'Beranda', 'home'], ['/saved', 'Tersimpan', 'mark'], ['/notices', 'Pemberitahuan', 'speaker'], ['/rules', 'Aturan', 'shield'], ['/settings', 'Pengaturan', 'gear']];
+const MOB_NAV = [
+  ['/', 'Beranda', 'home'],
+  ['/saved', 'Tersimpan', 'mark'],
+  ['/notices', 'Pemberitahuan', 'speaker'],
+  ['/rules', 'Aturan', 'shield'],
+];
+
+const DESK_NAV = [
+  ['/', 'Beranda', 'home'],
+  ['/notifications', 'Notifikasi', 'bell'],
+  ['/saved', 'Tersimpan', 'mark'],
+  ['/notices', 'Pemberitahuan', 'speaker'],
+  ['/rules', 'Aturan', 'shield'],
+];
+
 const ls = {
   get: (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
@@ -64,9 +80,11 @@ export default function Shell({ children }) {
   const admin = path.startsWith('/admin');
   const open = path === '/rules' || path === '/testing';
   const [state, setState] = useState('loading'), [message, setMessage] = useState('');
+  const [user, setUser] = useState(null);
   const [unread, setUnread] = useState(0), [toast, setToast] = useState('');
   const [notices, setNotices] = useState([]), [welcome, setWelcome] = useState(false);
   const [defaultPw, setDefaultPw] = useState(false), [install, setInstall] = useState(null);
+  const [deskCompose, setDeskCompose] = useState(false);
 
   const boot = useCallback(async () => {
     const me = await api('/api/me?full=1');
@@ -75,6 +93,7 @@ export default function Shell({ children }) {
       else if (!me.needVerify && !me.banned) { setMessage(me.error || 'Gagal memuat'); setState('error'); }
       return;
     }
+    setUser({ username: me.username, nis: me.nis });
     setState('ok'); setUnread(me.unread); setDefaultPw(me.default_password && !pwDismissed());
     setWelcome(!ls.get('welcomed'));
     const d = await api('/api/notices');
@@ -103,8 +122,13 @@ export default function Shell({ children }) {
     const check = () => {
       if (document.hidden) return;
       api('/api/me').then((d) => {
-        if (d.username) setUnread(d.unread);
-        else if (d.maintenance) { setMessage(d.error || 'Website sedang maintenance'); setState('maintenance'); }
+        if (d.username) {
+          setUser((prev) => (prev?.username === d.username && prev?.nis === d.nis ? prev : { username: d.username, nis: d.nis }));
+          setUnread(d.unread);
+        } else if (d.maintenance) {
+          setMessage(d.error || 'Website sedang maintenance');
+          setState('maintenance');
+        }
       });
     };
     if (path !== '/notifications') check();
@@ -129,9 +153,13 @@ export default function Shell({ children }) {
     : welcome ? 'welcome' : notices.length ? 'notice' : defaultPw && path !== '/settings' ? 'password' : install ? 'install' : null;
   const show = admin || open || state === 'ok';
 
+  // Indeks tab aktif untuk animasi pill Liquid Glass di mobile (0..3 untuk menu, 4 untuk avatar profil/pengaturan)
+  const mobActiveIdx = path === '/settings' ? 4 : MOB_NAV.findIndex(([href]) => href === path);
+
   return (
     <div className={'app' + (admin ? ' admin' : '')}>
-      <header className="hd">
+      {/* Header Atas (selalu tampil di Admin, hanya tampil di Mobile untuk pengguna) */}
+      <header className={'hd' + (!admin ? ' mob-only' : '')}>
         <Link href="/" className="brand"><img src="/ikon.png" alt="" width="34" height="34" /><div><b>Black School Community</b><span>of MAN1TA</span></div></Link>
         {!admin && (
           <div className="hdr">
@@ -143,6 +171,57 @@ export default function Shell({ children }) {
         )}
       </header>
 
+      {/* Sidebar Kiri Desktop & Tablet (pengguna) */}
+      {!admin && (
+        <aside className="lside desk-only" aria-label="Menu utama">
+          <div className="lside-top">
+            <Link href="/" className="lside-brand">
+              <img src="/ikon.png" alt="" width="34" height="34" />
+              <div>
+                <b>Black School Community</b>
+                <span>of MAN1TA</span>
+              </div>
+            </Link>
+
+            <nav className="lnav">
+              {DESK_NAV.map(([href, label, icon]) => (
+                <Link key={href} href={href} className={path === href ? 'on' : ''} aria-current={path === href ? 'page' : undefined}>
+                  <span className="lnav-ico">
+                    <Icon n={icon} s={24} />
+                    {href === '/notifications' && unread > 0 && (
+                      <span className="lnav-badge">{unread > 99 ? '99+' : unread}</span>
+                    )}
+                  </span>
+                  <span>{label}</span>
+                </Link>
+              ))}
+            </nav>
+
+            {state === 'ok' && (
+              <button type="button" className="lpost-btn" onClick={() => setDeskCompose(true)}>
+                Posting
+              </button>
+            )}
+          </div>
+
+          {user && (
+            <Link
+              href="/settings"
+              className={'lprofile' + (path === '/settings' ? ' on' : '')}
+              aria-current={path === '/settings' ? 'page' : undefined}
+              title="Pengaturan akun"
+            >
+              <Avatar name={user.username} />
+              <div className="lprofile-info">
+                <b className="clip">{user.username}</b>
+                <span className="clip">{user.nis}</span>
+              </div>
+            </Link>
+          )}
+        </aside>
+      )}
+
+      {/* Kolom Konten Utama */}
       <main className="col">
         {show ? children
           : state === 'maintenance' ? (
@@ -156,20 +235,51 @@ export default function Shell({ children }) {
           : state === 'banned' ? (
             <div className="empty">
               <h2>{message}</h2>
-              <p>Merasa ini keliru? Hubungi admin lewat tombol chat di kiri bawah.</p>
+              <p>Merasa ini keliru? Hubungi admin lewat tombol chat di pojok bawah.</p>
               <button className="bt" onClick={async () => { await api('/api/auth', null, 'DELETE'); setState('guest'); }}>Keluar dari akun</button>
             </div>
           ) : state === 'loading' ? <div className="sp" /> : null}
       </main>
 
+      {/* Sidebar Kanan Desktop & Tablet: Panel Pencarian */}
+      {!admin && (state === 'ok' || open) && <SearchSidebar />}
+
+      {/* Navigasi Bawah Mobile: Liquid Glass */}
       {!admin && (
-        <nav className="nav" aria-label="Menu utama">
-          {NAV.map(([href, label, icon]) => (
+        <nav className="nav mob-glass mob-only" aria-label="Menu utama">
+          <div
+            className="nav-indicator"
+            style={{
+              opacity: mobActiveIdx >= 0 ? 1 : 0,
+              transform: `translateX(${Math.max(0, mobActiveIdx) * 100}%)`,
+            }}
+          />
+          {MOB_NAV.map(([href, label, icon]) => (
             <Link key={href} href={href} className={path === href ? 'on' : ''} aria-current={path === href ? 'page' : undefined}>
-              <Icon n={icon} s={23} /><span>{label}</span>
+              <Icon n={icon} s={21} />
+              <span>{label}</span>
             </Link>
           ))}
+          <Link
+            href="/settings"
+            className={'nav-av-link' + (path === '/settings' ? ' on' : '')}
+            aria-label="Pengaturan"
+            aria-current={path === '/settings' ? 'page' : undefined}
+          >
+            <Avatar name={user?.username || 'anonim'} s />
+          </Link>
         </nav>
+      )}
+
+      {!admin && deskCompose && (
+        <Compose
+          username={user?.username}
+          onClose={() => setDeskCompose(false)}
+          onDone={() => {
+            setDeskCompose(false);
+            if (path !== '/') router.push('/');
+          }}
+        />
       )}
 
       {!admin && !open && state === 'guest' && <Verify onDone={() => { setState('loading'); boot(); }} />}
