@@ -116,7 +116,6 @@ export default function Shell({ children }) {
     return () => Object.entries(events).forEach(([k, f]) => removeEventListener(k, f));
   }, [admin, boot]);
 
-  // periksa notifikasi baru saat pindah halaman, tab fokus, dan tiap 10 detik
   useEffect(() => {
     if (admin || state !== 'ok') return;
     const check = () => {
@@ -153,13 +152,12 @@ export default function Shell({ children }) {
     : welcome ? 'welcome' : notices.length ? 'notice' : defaultPw && path !== '/settings' ? 'password' : install ? 'install' : null;
   const show = admin || open || state === 'ok';
 
-  // Indeks tab aktif untuk animasi pill Liquid Glass di mobile (0..3 untuk menu, 4 untuk avatar profil/pengaturan)
   const mobActiveIdx = path === '/settings' ? 4 : MOB_NAV.findIndex(([href]) => href === path);
 
   return (
     <div className={'app' + (admin ? ' admin' : '')}>
-      {/* Header Atas (selalu tampil di Admin, hanya tampil di Mobile untuk pengguna) */}
-      <header className={'hd' + (!admin ? ' mob-only' : '')}>
+      {/* Header Atas (hanya tampil di Mobile; di Desktop/Tablet logo berada di sidebar kiri) */}
+      <header className="hd mob-only">
         <Link href="/" className="brand"><img src="/ikon.png" alt="" width="34" height="34" /><div><b>Black School Community</b><span>of MAN1TA</span></div></Link>
         {!admin && (
           <div className="hdr">
