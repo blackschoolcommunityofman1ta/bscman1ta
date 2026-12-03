@@ -9,6 +9,10 @@ export const GET = safe(async (req) => {
   const sp = new URL(req.url).searchParams;
   if (sp.get('view') === 'accounts') return json(await rpc('bsc_admin_accounts'));
   if (sp.get('thread')) return json({ messages: await rpc('bsc_admin_chat', { p_thread: Number(sp.get('thread')) }) });
+  if (sp.get('post')) {
+    const data = await rpc('bsc_admin_post', { p_post_id: sp.get('post') });
+    return data ? json(data) : fail('Postingan tidak ditemukan atau sudah terhapus.', 404);
+  }
   return json(await rpc('bsc_admin_data'));
 });
 
@@ -52,12 +56,14 @@ export const POST = safe(async (req) => {
   if (b.action === 'reset_password') {
     const acc = (await rpc('bsc_admin_accounts')).accounts.find((a) => a.id === id);
     if (!acc) return fail('Akun tidak ditemukan', 404);
-    text = hashPassword(acc.nis); // password kembali sama dengan NIS
+    text = hashPassword(acc.nis);
   }
 
   let mediaPaths = [];
   if (b.action === 'delete_post') {
     mediaPaths = await rpc('bsc_media_paths_for', { p_kind: 'post', p_id: id });
+  } else if (b.action === 'delete_comment') {
+    mediaPaths = await rpc('bsc_media_paths_for', { p_kind: 'comment', p_id: id });
   } else if (b.action === 'delete_account') {
     mediaPaths = await rpc('bsc_media_paths_for', { p_kind: 'user', p_id: id });
   }
