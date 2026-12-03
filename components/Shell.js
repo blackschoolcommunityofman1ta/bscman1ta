@@ -14,7 +14,6 @@ const ls = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
 
-// pengingat ganti password cukup sekali per sesi browser
 const pwDismissed = () => { try { return !!sessionStorage.getItem('pwLater'); } catch { return false; } };
 const pwLater = () => { try { sessionStorage.setItem('pwLater', '1'); } catch {} };
 
@@ -63,7 +62,7 @@ export default function Shell({ children }) {
   const path = usePathname() || '/';
   const router = useRouter();
   const admin = path.startsWith('/admin');
-  const open = path === '/rules' || path === '/testing'; // boleh diakses tanpa login
+  const open = path === '/rules' || path === '/testing';
   const [state, setState] = useState('loading'), [message, setMessage] = useState('');
   const [unread, setUnread] = useState(0), [toast, setToast] = useState('');
   const [notices, setNotices] = useState([]), [welcome, setWelcome] = useState(false);
@@ -98,13 +97,25 @@ export default function Shell({ children }) {
     return () => Object.entries(events).forEach(([k, f]) => removeEventListener(k, f));
   }, [admin, boot]);
 
-  // periksa notifikasi baru saat pindah halaman dan tiap 30 detik
+  // periksa notifikasi baru saat pindah halaman, tab fokus, dan tiap 10 detik
   useEffect(() => {
     if (admin || state !== 'ok') return;
-    const check = () => !document.hidden && api('/api/me').then((d) => d.username && setUnread(d.unread));
+    const check = () => {
+      if (document.hidden) return;
+      api('/api/me').then((d) => {
+        if (d.username) setUnread(d.unread);
+        else if (d.maintenance) { setMessage(d.error || 'Website sedang maintenance'); setState('maintenance'); }
+      });
+    };
     if (path !== '/notifications') check();
-    const i = setInterval(check, 30000);
-    return () => clearInterval(i);
+    const i = setInterval(check, 10000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('focus', check);
+    };
   }, [admin, state, path]);
 
   const search = () => {
