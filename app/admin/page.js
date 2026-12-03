@@ -13,6 +13,12 @@ const req = async (query = '', body) => {
   } catch { return { error: 'Gagal terhubung ke server' }; }
 };
 
+const isBusyInteracting = () => {
+  if (typeof document === 'undefined') return false;
+  if (document.querySelector('.bd, .lb')) return true;
+  return [...document.querySelectorAll('video')].some((v) => !v.paused && !v.ended);
+};
+
 const TABS = [
   ['reports', 'Laporan', 'flag'],
   ['posts', 'Postingan', 'posts'],
@@ -38,28 +44,56 @@ const BLOCK_DURATIONS = [
 export default function Admin() {
   const [d, setD] = useState(null), [tab, setTab] = useState('reports'), [acc, setAcc] = useState(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     const x = await req();
     if (x.error === 'unauthorized') return setD(false);
-    if (x.error) return toast(x.error);
+    if (x.error) { if (!silent) toast(x.error); return; }
     setD(x);
   }, []);
-  const loadAccounts = useCallback(async () => { const x = await req('?view=accounts'); if (x.accounts) setAcc(x); else if (x.error) toast(x.error); }, []);
+  const loadAccounts = useCallback(async (silent = false) => {
+    const x = await req('?view=accounts');
+    if (x.accounts) setAcc(x);
+    else if (x.error && !silent) toast(x.error);
+  }, []);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (!d) return; const i = setInterval(() => !document.hidden && load(), 20000); return () => clearInterval(i); }, [!!d, load]);
-  useEffect(() => { if (d && (tab === 'accounts' || tab === 'settings')) loadAccounts(); }, [!!d, tab, loadAccounts]);
+  useEffect(() => { load(false); }, [load]);
+  useEffect(() => {
+    if (!d) return;
+    const ms = tab === 'threads' ? 5000 : 10000;
+    const tick = () => {
+      if (document.hidden || isBusyInteracting()) return;
+      load(true);
+    };
+    const i = setInterval(tick, ms);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
+  }, [!!d, tab, load]);
+
+  useEffect(() => {
+    if (!d || (tab !== 'accounts' && tab !== 'settings')) return;
+    loadAccounts(false);
+    if (tab !== 'accounts') return;
+    const i = setInterval(() => {
+      if (!document.hidden && !isBusyInteracting()) loadAccounts(true);
+    }, 15000);
+    return () => clearInterval(i);
+  }, [!!d, tab, loadAccounts]);
 
   const act = async (body, done) => {
     const r = await req('', body);
     if (r.error) { toast(r.error); return false; }
     if (done) toast(done);
-    load(); if (tab === 'accounts' || tab === 'settings') loadAccounts();
+    load(true); if (tab === 'accounts' || tab === 'settings') loadAccounts(true);
     return true;
   };
 
   if (d === null) return <div className="sp" />;
-  if (d === false) return <Login onDone={load} />;
+  if (d === false) return <Login onDone={() => load(false)} />;
 
   const unreadChat = d.threads.reduce((n, t) => n + t.unread, 0);
   const count = { reports: d.reports.length, threads: unreadChat };
@@ -74,7 +108,7 @@ export default function Admin() {
       </div>
       {(tab === 'reports' || tab === 'posts' || tab === 'comments') && <Items list={d[tab]} act={act} />}
       {tab === 'notices' && <Notices list={d.notices} act={act} />}
-      {tab === 'threads' && <Chats threads={d.threads} act={act} reload={load} />}
+      {tab === 'threads' && <Chats threads={d.threads} act={act} reload={() => load(true)} />}
       {tab === 'accounts' && <Accounts data={acc} act={act} />}
       {tab === 'settings' && <ControlPanel settings={d.settings} accountsData={acc} act={act} />}
       <nav className="nav" aria-label="Menu admin">
@@ -381,8 +415,15 @@ function Chats({ threads, act, reload }) {
   useEffect(() => {
     setList([]);
     load().then(() => id && reload());
-    const i = setInterval(() => !document.hidden && load(), 5000);
-    return () => clearInterval(i);
+    const tick = () => { if (!document.hidden) load(); };
+    const i = setInterval(tick, 2500);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
   }, [id, load, reload]);
 
   const send = async (e) => {
