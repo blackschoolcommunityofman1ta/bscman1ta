@@ -44,7 +44,7 @@ export default function Admin() {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState('notices');
   const [acc, setAcc] = useState(null);
-  const [inspected, setInspected] = useState(null); // { postId, commentId, fromTab }
+  const [inspected, setInspected] = useState(null);
 
   const load = useCallback(async (silent = false) => {
     const x = await req();
@@ -125,8 +125,8 @@ export default function Admin() {
   const activeIdx = TABS.findIndex((t) => t[0] === tab);
 
   return (
-    <>
-      {/* Sidebar Kiri Desktop & Tablet */}
+    <div className="admin-layout">
+      {/* Kolom Kiri Desktop & Tablet: Sidebar Menu */}
       <aside className="lside desk-only" aria-label="Menu admin">
         <div className="lside-top">
           <div className="lside-brand">
@@ -166,8 +166,8 @@ export default function Admin() {
         </button>
       </aside>
 
-      {/* Kolom Kanan (Konten Utama Admin) */}
-      <div style={{ minWidth: 0 }}>
+      {/* Kolom Kanan Desktop & Tablet: Isi Halaman Menu Aktif */}
+      <div className="admin-content">
         {inspected ? (
           <AdminPostDetail
             postId={inspected.postId}
@@ -227,7 +227,7 @@ export default function Admin() {
           </button>
         ))}
       </nav>
-    </>
+    </div>
   );
 }
 
@@ -240,7 +240,7 @@ function Login({ onDone }) {
     r.error ? setErr(r.error) : onDone();
   };
   return (
-    <div className="pg" style={{ gridColumn: '1 / -1' }}>
+    <div className="pg">
       <form className="card form" onSubmit={login} style={{ maxWidth: 420, margin: '24px auto' }}>
         <h3>Masuk Admin</h3>
         <label>Username<input className="in" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setU(e.target.value)} required /></label>
@@ -267,7 +267,7 @@ function AdminPosts({ list, act, onOpenPost }) {
 
   return (
     <div>
-      <div className="sbw" style={{ top: 53 }}>
+      <div className="sbw" style={{ top: 49 }}>
         <div className="sb">
           <Icon n="search" s={18} />
           <input
@@ -447,7 +447,6 @@ function AdminPostDetail({ postId, highlightCommentId, onBack, act }) {
     }
   }, [highlightCommentId, data]);
 
-  // Susun komentar induk beserta seluruh balasan di bawahnya secara urut waktu
   const orderedComments = useMemo(() => {
     const raw = data?.comments || [];
     const byId = new Map(raw.map((c) => [c.id, c]));
