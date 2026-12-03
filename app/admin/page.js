@@ -1,10 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '@/components/Icon';
 import PostMedia from '@/components/PostMedia';
 import { Messages } from '@/components/ChatBubble';
-import { Text, LinkPreview } from '@/components/ui';
-import { toast, shortDate } from '@/lib/client';
+import { Avatar, Text, LinkPreview } from '@/components/ui';
+import { toast, ago, shortDate, fullDate } from '@/lib/client';
 
 const req = async (query = '', body) => {
   try {
@@ -20,10 +20,9 @@ const isBusyInteracting = () => {
 };
 
 const TABS = [
-  ['reports', 'Laporan', 'flag'],
-  ['posts', 'Postingan', 'posts'],
-  ['comments', 'Komentar', 'chat'],
   ['notices', 'Notice', 'speaker'],
+  ['posts', 'Postingan', 'posts'],
+  ['reports', 'Laporan', 'flag'],
   ['threads', 'Chat', 'help'],
   ['accounts', 'Akun', 'users'],
   ['settings', 'Pengaturan', 'gear'],
@@ -42,7 +41,10 @@ const BLOCK_DURATIONS = [
 ];
 
 export default function Admin() {
-  const [d, setD] = useState(null), [tab, setTab] = useState('reports'), [acc, setAcc] = useState(null);
+  const [d, setD] = useState(null);
+  const [tab, setTab] = useState('notices');
+  const [acc, setAcc] = useState(null);
+  const [inspected, setInspected] = useState(null); // { postId, commentId, fromTab }
 
   const load = useCallback(async (silent = false) => {
     const x = await req();
@@ -50,6 +52,7 @@ export default function Admin() {
     if (x.error) { if (!silent) toast(x.error); return; }
     setD(x);
   }, []);
+
   const loadAccounts = useCallback(async (silent = false) => {
     const x = await req('?view=accounts');
     if (x.accounts) setAcc(x);
@@ -57,6 +60,7 @@ export default function Admin() {
   }, []);
 
   useEffect(() => { load(false); }, [load]);
+
   useEffect(() => {
     if (!d) return;
     const ms = tab === 'threads' ? 5000 : 10000;
@@ -88,8 +92,20 @@ export default function Admin() {
     const r = await req('', body);
     if (r.error) { toast(r.error); return false; }
     if (done) toast(done);
-    load(true); if (tab === 'accounts' || tab === 'settings') loadAccounts(true);
+    load(true);
+    if (tab === 'accounts' || tab === 'settings') loadAccounts(true);
     return true;
+  };
+
+  const selectTab = (nextTab) => {
+    setTab(nextTab);
+    setInspected(null);
+  };
+
+  const openOriginalPost = (postId, commentId = null) => {
+    if (!postId) return;
+    setInspected({ postId: String(postId), commentId: commentId ? String(commentId) : null, fromTab: tab });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   if (d === null) return <div className="sp" />;
@@ -97,25 +113,117 @@ export default function Admin() {
 
   const unreadChat = d.threads.reduce((n, t) => n + t.unread, 0);
   const count = { reports: d.reports.length, threads: unreadChat };
-  const label = TABS.find((t) => t[0] === tab)[1];
-  const total = { reports: d.reports.length, posts: d.posts.length, comments: d.comments.length, notices: d.notices.length, threads: d.threads.length, accounts: acc?.accounts.length }[tab];
+  const activeTabInfo = TABS.find((t) => t[0] === tab) || TABS[0];
+  const label = activeTabInfo[1];
+  const total = {
+    notices: d.notices.length,
+    posts: d.posts.length,
+    reports: d.reports.length,
+    threads: d.threads.length,
+    accounts: acc?.accounts.length,
+  }[tab];
+  const activeIdx = TABS.findIndex((t) => t[0] === tab);
 
   return (
     <>
-      <div className="atop">
-        <h1>{label} {total != null && <span className="mut">({total})</span>}</h1>
-        <button className="bt" onClick={async () => { await req('', { action: 'logout' }); setD(false); }}><Icon n="logout" s={14} /> Keluar</button>
+      {/* Sidebar Kiri Desktop & Tablet */}
+      <aside className="lside desk-only" aria-label="Menu admin">
+        <div className="lside-top">
+          <div className="lside-brand">
+            <img src="/ikon.png" alt="" width="34" height="34" />
+            <div>
+              <b>Admin Panel</b>
+              <span>BSC MAN1TA</span>
+            </div>
+          </div>
+
+          <nav className="lnav">
+            {TABS.map(([k, l, icon]) => (
+              <button
+                key={k}
+                type="button"
+                className={tab === k ? 'on' : ''}
+                aria-current={tab === k ? 'page' : undefined}
+                onClick={() => selectTab(k)}
+              >
+                <span className="lnav-ico">
+                  <Icon n={icon} s={22} />
+                  {count[k] > 0 && <span className="lnav-badge">{count[k] > 99 ? '99+' : count[k]}</span>}
+                </span>
+                <span>{l}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        <button
+          type="button"
+          className="bt wide"
+          onClick={async () => { await req('', { action: 'logout' }); setD(false); }}
+        >
+          <Icon n="logout" s={16} />
+          <span>Keluar</span>
+        </button>
+      </aside>
+
+      {/* Kolom Kanan (Konten Utama Admin) */}
+      <div style={{ minWidth: 0 }}>
+        {inspected ? (
+          <AdminPostDetail
+            postId={inspected.postId}
+            highlightCommentId={inspected.commentId}
+            onBack={() => setInspected(null)}
+            act={act}
+          />
+        ) : (
+          <>
+            <div className="atop">
+              <h1>{label} {total != null && <span className="mut">({total})</span>}</h1>
+              <button
+                type="button"
+                className="bt mob-only"
+                onClick={async () => { await req('', { action: 'logout' }); setD(false); }}
+              >
+                <Icon n="logout" s={14} /> Keluar
+              </button>
+            </div>
+
+            {tab === 'notices' && <Notices list={d.notices} act={act} />}
+            {tab === 'posts' && <AdminPosts list={d.posts} act={act} onOpenPost={(id) => openOriginalPost(id)} />}
+            {tab === 'reports' && (
+              <AdminReports
+                list={d.reports}
+                act={act}
+                onOpenItem={(item) => openOriginalPost(item.post_id, item.type === 'comment' ? item.id : null)}
+              />
+            )}
+            {tab === 'threads' && <Chats threads={d.threads} act={act} reload={() => load(true)} />}
+            {tab === 'accounts' && <Accounts data={acc} act={act} />}
+            {tab === 'settings' && <ControlPanel settings={d.settings} accountsData={acc} act={act} />}
+          </>
+        )}
       </div>
-      {(tab === 'reports' || tab === 'posts' || tab === 'comments') && <Items list={d[tab]} act={act} />}
-      {tab === 'notices' && <Notices list={d.notices} act={act} />}
-      {tab === 'threads' && <Chats threads={d.threads} act={act} reload={() => load(true)} />}
-      {tab === 'accounts' && <Accounts data={acc} act={act} />}
-      {tab === 'settings' && <ControlPanel settings={d.settings} accountsData={acc} act={act} />}
-      <nav className="nav" aria-label="Menu admin">
+
+      {/* Navigasi Bawah Mobile: Liquid Glass */}
+      <nav className="nav mob-glass cols-6 mob-only" aria-label="Menu admin">
+        <div
+          className="nav-indicator"
+          style={{
+            opacity: activeIdx >= 0 ? 1 : 0,
+            transform: `translateX(${Math.max(0, activeIdx) * 100}%)`,
+          }}
+        />
         {TABS.map(([k, l, icon]) => (
-          <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
-            <Icon n={icon} s={22} /><span>{l}</span>
-            {count[k] > 0 && <span className="badge">{count[k]}</span>}
+          <button
+            key={k}
+            type="button"
+            className={tab === k ? 'on' : ''}
+            aria-current={tab === k ? 'page' : undefined}
+            onClick={() => selectTab(k)}
+          >
+            <Icon n={icon} s={20} />
+            <span>{l}</span>
+            {count[k] > 0 && <span className="badge">{count[k] > 99 ? '99+' : count[k]}</span>}
           </button>
         ))}
       </nav>
@@ -132,7 +240,7 @@ function Login({ onDone }) {
     r.error ? setErr(r.error) : onDone();
   };
   return (
-    <div className="pg">
+    <div className="pg" style={{ gridColumn: '1 / -1' }}>
       <form className="card form" onSubmit={login} style={{ maxWidth: 420, margin: '24px auto' }}>
         <h3>Masuk Admin</h3>
         <label>Username<input className="in" autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setU(e.target.value)} required /></label>
@@ -140,6 +248,342 @@ function Login({ onDone }) {
         {err && <p className="err">{err}</p>}
         <button className="pill" disabled={busy}>Masuk</button>
       </form>
+    </div>
+  );
+}
+
+function AdminPosts({ list, act, onOpenPost }) {
+  const [q, setQ] = useState('');
+  const term = q.trim().toLowerCase();
+
+  const filtered = useMemo(() => {
+    if (!term) return list;
+    return list.filter((p) =>
+      String(p.content || '').toLowerCase().includes(term) ||
+      String(p.author || '').toLowerCase().includes(term) ||
+      String(p.nis || '').toLowerCase().includes(term)
+    );
+  }, [list, term]);
+
+  return (
+    <div>
+      <div className="sbw" style={{ top: 53 }}>
+        <div className="sb">
+          <Icon n="search" s={18} />
+          <input
+            value={q}
+            maxLength={60}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setQ('')}
+            placeholder="Cari isi postingan, username anonim, atau NIS…"
+            aria-label="Cari postingan"
+          />
+          {q && (
+            <button type="button" className="ib" aria-label="Hapus pencarian" onClick={() => setQ('')}>
+              <Icon n="x" s={16} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="empty">{term ? 'Postingan tidak ditemukan.' : 'Belum ada postingan.'}</div>
+      ) : (
+        <div className="admin-posts-list">
+          {filtered.map((p) => (
+            <article
+              key={p.id}
+              className="admin-post-card"
+              onClick={(e) => {
+                if (e.target.closest('a,button,video,.pm') || String(getSelection())) return;
+                onOpenPost(p.id);
+              }}
+            >
+              <Avatar name={p.author} />
+              <div className="pb">
+                <div className="ph" style={{ justifyContent: 'space-between' }}>
+                  <div className="ph">
+                    <b>{p.author}</b>
+                    <span className="mut small">({p.nis || '-'}) · {ago(p.created_at)}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="bt d"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm('Hapus postingan ini beserta seluruh komentarnya?')) {
+                        act({ action: 'delete_post', id: p.id }, 'Postingan dihapus');
+                      }
+                    }}
+                  >
+                    <Icon n="trash" s={14} /> Hapus
+                  </button>
+                </div>
+
+                {p.content && <p><Text t={p.content} /></p>}
+                <PostMedia post={p} />
+                {!p.media_url && <LinkPreview text={p.content} />}
+
+                <div className="admin-post-stats">
+                  <span><Icon n="chat" s={16} /> {p.comments ?? 0}</span>
+                  <span><Icon n="heart" s={16} /> {p.likes ?? 0}</span>
+                  <span><Icon n="mark" s={16} /> {p.saves ?? 0}</span>
+                  <span><Icon n="share" s={16} /> {p.shares ?? 0}</span>
+                  <span className="mut small" style={{ marginLeft: 'auto' }}>Klik kartu untuk lihat komentar</span>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminReports({ list, act, onOpenItem }) {
+  if (!list.length) return <div className="empty">Tidak ada laporan.</div>;
+  return (
+    <div className="grid">
+      {list.map((x) => (
+        <div
+          className="card admin-report-card"
+          key={x.type + x.id}
+          onClick={(e) => {
+            if (e.target.closest('a,button,video,.pm') || String(getSelection())) return;
+            onOpenItem(x);
+          }}
+        >
+          <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
+            <div>
+              <b>{x.author}</b>{' '}
+              <span className="mut small">({x.nis || '-'}) · {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span>
+            </div>
+            <span className="tag ok">Buka asli</span>
+          </div>
+
+          {x.type === 'comment' && x.post_author && (
+            <div className="admin-report-ref">
+              Komentar pada postingan <b>{x.post_author}</b>{x.post_preview ? `: "${x.post_preview}"` : ''}
+            </div>
+          )}
+
+          {x.content && <div className="pre"><Text t={x.content} /></div>}
+          {x.media_url && <PostMedia post={x} />}
+          {!x.media_url && <LinkPreview text={x.content} />}
+
+          {x.reasons && (
+            <div className="mut small">
+              Dilaporkan {x.reasons.length}×: {[...new Set(x.reasons)].join(', ')}
+            </div>
+          )}
+
+          <div className="row" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="bt d"
+              onClick={() => confirm('Hapus?') && act({ action: 'delete_' + x.type, id: x.id }, 'Dihapus')}
+            >
+              Hapus
+            </button>
+            {x.reasons && (
+              <button
+                type="button"
+                className="bt"
+                onClick={() => act({ action: 'dismiss_' + x.type, id: x.id }, 'Laporan diabaikan')}
+              >
+                Abaikan
+              </button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AdminPostDetail({ postId, highlightCommentId, onBack, act }) {
+  const [data, setData] = useState(null);
+  const [err, setErr] = useState('');
+  const scrolledRef = useRef(false);
+
+  const loadDetail = useCallback(async (silent = false) => {
+    const res = await req('?post=' + encodeURIComponent(postId));
+    if (res.error) {
+      if (!silent) setErr(res.error);
+      return;
+    }
+    setErr('');
+    setData(res);
+  }, [postId]);
+
+  useEffect(() => {
+    scrolledRef.current = false;
+    setData(null);
+    setErr('');
+    loadDetail(false);
+  }, [loadDetail]);
+
+  useEffect(() => {
+    const tick = () => {
+      if (document.hidden || isBusyInteracting()) return;
+      loadDetail(true);
+    };
+    const i = setInterval(tick, 6000);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(i);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
+  }, [loadDetail]);
+
+  useEffect(() => {
+    if (!highlightCommentId || !data?.comments?.length || scrolledRef.current) return;
+    const el = document.getElementById('admin-cmt-' + highlightCommentId);
+    if (el) {
+      scrolledRef.current = true;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightCommentId, data]);
+
+  // Susun komentar induk beserta seluruh balasan di bawahnya secara urut waktu
+  const orderedComments = useMemo(() => {
+    const raw = data?.comments || [];
+    const byId = new Map(raw.map((c) => [c.id, c]));
+    const childrenMap = new Map();
+    const roots = [];
+
+    for (const c of raw) {
+      if (c.parent_id && byId.has(c.parent_id)) {
+        const arr = childrenMap.get(c.parent_id) || [];
+        arr.push(c);
+        childrenMap.set(c.parent_id, arr);
+      } else {
+        roots.push(c);
+      }
+    }
+
+    const out = [];
+    const walk = (node, depth, parentAuthor) => {
+      out.push({ ...node, depth, parentAuthor });
+      const kids = childrenMap.get(node.id) || [];
+      for (const k of kids) walk(k, depth + 1, node.author);
+    };
+    for (const r of roots) walk(r, 0, null);
+    return out;
+  }, [data?.comments]);
+
+  const deletePostHere = async () => {
+    if (!confirm('Hapus postingan ini beserta seluruh komentarnya?')) return;
+    if (await act({ action: 'delete_post', id: postId }, 'Postingan dihapus')) {
+      onBack();
+    }
+  };
+
+  const deleteCommentHere = async (commentId) => {
+    if (!confirm('Hapus komentar ini beserta balasannya?')) return;
+    if (await act({ action: 'delete_comment', id: commentId }, 'Komentar dihapus')) {
+      loadDetail(true);
+    }
+  };
+
+  return (
+    <div>
+      <div className="atop">
+        <div className="row" style={{ margin: 0 }}>
+          <button type="button" className="ib" aria-label="Kembali" onClick={onBack}>
+            <Icon n="back" s={20} />
+          </button>
+          <h1>Detail Postingan</h1>
+        </div>
+        {data?.post && (
+          <button type="button" className="bt d" onClick={deletePostHere}>
+            <Icon n="trash" s={14} /> Hapus Postingan
+          </button>
+        )}
+      </div>
+
+      {!data && !err && <div className="sp" />}
+      {err && <div className="empty">{err}</div>}
+
+      {data?.post && (
+        <>
+          <article className="detail">
+            <div className="who">
+              <Avatar name={data.post.author} />
+              <div>
+                <b>{data.post.author}</b>
+                <div className="mut small">NIS: {data.post.nis || '-'}</div>
+              </div>
+            </div>
+
+            {data.post.content && <p className="big"><Text t={data.post.content} /></p>}
+            <PostMedia post={data.post} />
+            {!data.post.media_url && <LinkPreview text={data.post.content} />}
+
+            <div className="mut small">{fullDate(data.post.created_at)}</div>
+            {data.post.expires_at && (
+              <div className="cd" style={{ fontSize: '.84rem' }}>
+                <Icon n="clock" s={15} />
+                <span>Terhapus otomatis pada {fullDate(data.post.expires_at)}</span>
+              </div>
+            )}
+
+            <div className="stats">
+              <span><b>{orderedComments.length}</b> Komentar</span>
+              <span><b>{data.post.likes ?? 0}</b> Suka</span>
+              <span><b>{data.post.saves ?? 0}</b> Markah</span>
+              <span><b>{data.post.shares ?? 0}</b> Dibagikan</span>
+            </div>
+          </article>
+
+          {orderedComments.length === 0 ? (
+            <div className="empty">Belum ada komentar pada postingan ini.</div>
+          ) : (
+            <div>
+              {orderedComments.map((c) => {
+                const isHighlighted = highlightCommentId === c.id;
+                return (
+                  <div
+                    key={c.id}
+                    id={'admin-cmt-' + c.id}
+                    className={
+                      'admin-cmt' +
+                      (c.depth > 0 ? ' reply-item' : '') +
+                      (isHighlighted ? ' highlight' : '')
+                    }
+                  >
+                    <Avatar name={c.author} s={c.depth > 0} />
+                    <div className="pb">
+                      <div className="ph" style={{ justifyContent: 'space-between' }}>
+                        <div className="ph">
+                          <b>{c.author}</b>
+                          <span className="mut small">({c.nis || '-'}) · {ago(c.created_at)}</span>
+                          {isHighlighted && <span className="tag ok">Dilaporkan</span>}
+                        </div>
+                        <button type="button" className="bt d" onClick={() => deleteCommentHere(c.id)}>
+                          <Icon n="trash" s={14} /> Hapus
+                        </button>
+                      </div>
+
+                      {c.parentAuthor && (
+                        <div className="mut small" style={{ marginTop: 2 }}>
+                          Membalas <b>{c.parentAuthor}</b>
+                        </div>
+                      )}
+
+                      {c.content && <p><Text t={c.content} /></p>}
+                      <PostMedia post={c} />
+                      {!c.media_url && <LinkPreview text={c.content} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -284,27 +728,6 @@ function ControlPanel({ settings, accountsData, act }) {
   );
 }
 
-function Items({ list, act }) {
-  if (!list.length) return <div className="empty">Tidak ada data.</div>;
-  return (
-    <div className="grid">
-      {list.map((x) => (
-        <div className="card" key={x.type + x.id}>
-          <div><b>{x.author}</b> <span className="mut small">({x.nis || '-'}) · {shortDate(x.created_at)} · {x.type === 'post' ? 'postingan' : 'komentar'}</span></div>
-          {x.content && <div className="pre"><Text t={x.content} /></div>}
-          {x.media_url && <PostMedia post={x} />}
-          <LinkPreview text={x.content} />
-          {x.reasons && <div className="mut small">Dilaporkan {x.reasons.length}×: {[...new Set(x.reasons)].join(', ')}</div>}
-          <div className="row">
-            <button className="bt d" onClick={() => confirm('Hapus?') && act({ action: 'delete_' + x.type, id: x.id }, 'Dihapus')}>Hapus</button>
-            {x.reasons && <button className="bt" onClick={() => act({ action: 'dismiss_' + x.type, id: x.id })}>Abaikan</button>}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Notices({ list, act }) {
   const [t, setT] = useState('');
   const [editingId, setEditingId] = useState(null);
@@ -337,6 +760,7 @@ function Notices({ list, act }) {
     <div className="pg">
       <textarea className="box" maxLength={1000} value={t} onChange={(e) => setT(e.target.value)} placeholder="Tulis pemberitahuan untuk semua pengguna…" />
       <div className="row"><button className="pill" disabled={!t.trim()} onClick={async () => (await act({ action: 'notice', text: t }, 'Notice terkirim')) && setT('')}>Kirim notice</button></div>
+      {list.length === 0 && <div className="empty">Belum ada notice.</div>}
       {list.map((x) => (
         <div className="card" key={x.id}>
           {editingId === x.id ? (
