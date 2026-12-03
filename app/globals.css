@@ -44,7 +44,7 @@ h1,h2,h3{line-height:1.25}
   left:50%;
   transform:translateX(-50%);
   z-index:35;
-  width:min(430px,calc(100vw - 24px));
+  width:min(450px,calc(100vw - 20px));
   height:60px;
   padding:5px;
   display:grid;
@@ -56,6 +56,9 @@ h1,h2,h3{line-height:1.25}
   -webkit-backdrop-filter:blur(24px) saturate(185%);
   border:1px solid var(--glass-border);
   box-shadow:var(--glass-shadow);
+}
+.nav.mob-glass.cols-6{
+  grid-template-columns:repeat(6,minmax(0,1fr));
 }
 .nav.mob-glass .nav-indicator{
   position:absolute;
@@ -70,11 +73,15 @@ h1,h2,h3{line-height:1.25}
   transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .2s ease;
   pointer-events:none;
 }
-.nav.mob-glass a{
+.nav.mob-glass.cols-6 .nav-indicator{
+  width:calc((100% - 10px) / 6);
+}
+.nav.mob-glass a,.nav.mob-glass button{
   position:relative;
   z-index:1;
   height:100%;
   min-width:0;
+  padding:0 2px;
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -85,23 +92,33 @@ h1,h2,h3{line-height:1.25}
   color:var(--mut);
   text-decoration:none;
   font:inherit;
-  font-size:.62rem;
+  font-size:.6rem;
   font-weight:600;
   cursor:pointer;
   transition:color .22s ease,transform .22s cubic-bezier(.22,1,.36,1);
   -webkit-tap-highlight-color:transparent;
 }
-.nav.mob-glass a:active{transform:scale(.9)}
-.nav.mob-glass a.on{color:var(--ac);transform:translateY(-1px)}
+.nav.mob-glass span{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nav.mob-glass a:active,.nav.mob-glass button:active{transform:scale(.9)}
+.nav.mob-glass a.on,.nav.mob-glass button.on{color:var(--ac);transform:translateY(-1px)}
 .nav.mob-glass a.nav-av-link{gap:0}
 .nav.mob-glass a.nav-av-link .av{width:32px;height:32px;font-size:.86rem;border:2px solid transparent;transition:border-color .25s ease,transform .25s ease}
 .nav.mob-glass a.nav-av-link.on .av{border-color:var(--ac);transform:scale(1.06)}
-
-/* nav admin bawaan */
-.app.admin .nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:30;width:100%;max-width:var(--w);height:calc(var(--nav) + var(--safe));padding-bottom:var(--safe);display:flex;background:var(--nav-bg);backdrop-filter:blur(12px);border-top:1px solid var(--line)}
-.app.admin .nav button{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:none;border:0;color:var(--mut);text-decoration:none;font:inherit;font-size:.66rem;font-weight:600;cursor:pointer}
-.app.admin .nav .on{color:var(--ac)}
-.app.admin .nav .badge{position:absolute;top:5px;left:calc(50% + 6px);background:var(--red);color:#fff;border-radius:999px;font-size:.62rem;padding:0 5px;line-height:15px}
+.nav.mob-glass .badge{
+  position:absolute;
+  top:4px;
+  right:calc(50% - 17px);
+  min-width:15px;
+  height:15px;
+  padding:0 4px;
+  border-radius:999px;
+  background:var(--red);
+  color:#fff;
+  font-size:.58rem;
+  font-weight:700;
+  display:grid;
+  place-items:center;
+}
 
 /* judul halaman */
 .pt{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.pt h1{margin:0;font-size:1.2rem}
@@ -120,7 +137,7 @@ h1,h2,h3{line-height:1.25}
 .av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff}
 .av.s{width:28px;height:28px;font-size:.8rem}
 .pb{min-width:0;flex:1}
-.ph{display:flex;gap:6px;flex-wrap:wrap}.ph b{overflow:hidden;text-overflow:ellipsis}
+.ph{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.ph b{overflow:hidden;text-overflow:ellipsis}
 .tm{text-decoration:none}.tm:hover{text-decoration:underline}
 .post p{margin:2px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ac{display:flex;justify-content:space-between;max-width:420px}
@@ -249,8 +266,8 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
 @keyframes hg-bot{0%{transform:scaleY(0)}70%,100%{transform:scaleY(1)}}
 @keyframes hg-stream{0%,1%{opacity:0}4%,68%{opacity:1}70%,100%{opacity:0}}
 
-/* admin */
-.atop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}.atop h1{margin:0;font-size:1.2rem}
+/* admin komponen umum */
+.atop{position:sticky;top:0;z-index:15;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:var(--hd-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}.atop h1{margin:0;font-size:1.2rem}
 .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}
 .grid .card{margin:0;display:flex;flex-direction:column;gap:6px}.grid .card .row{margin:auto 0 0}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:.72rem;margin-right:4px}.tag.d{color:var(--red);border-color:var(--red)}.tag.ok{color:var(--ac);border-color:var(--ac)}
@@ -261,6 +278,40 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
 .pane{display:flex;flex-direction:column;min-height:0}
 .split .pane{display:none}.split.has .pane{display:flex}.split.has .threads{display:none}
 
+/* admin postingan terpisah & laporan klik */
+.admin-posts-list{display:flex;flex-direction:column;gap:12px;padding:14px 16px}
+.admin-post-card{
+  display:flex;
+  gap:12px;
+  padding:14px 16px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:var(--bg);
+  cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.admin-post-card:hover{background:rgba(127,127,127,.06);border-color:rgba(224,182,74,.45)}
+.admin-post-card p{margin:4px 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-post-stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;color:var(--mut);font-size:.84rem}
+.admin-post-stats span{display:inline-flex;align-items:center;gap:5px}
+
+.admin-report-card{cursor:pointer;transition:background .15s,border-color .15s}
+.admin-report-card:hover{background:rgba(127,127,127,.06);border-color:rgba(224,182,74,.45)}
+.admin-report-ref{
+  margin:8px 0 4px;
+  padding:8px 10px;
+  border-left:3px solid var(--line);
+  border-radius:8px;
+  background:var(--card);
+  font-size:.82rem;
+  color:var(--mut);
+}
+
+.admin-cmt{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);transition:background .2s}
+.admin-cmt.reply-item{padding-left:44px;background:rgba(127,127,127,.03)}
+.admin-cmt.highlight{background:rgba(224,182,74,.13);box-shadow:inset 3px 0 0 var(--ac)}
+.admin-cmt p{margin:4px 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
 @keyframes pop{from{opacity:0;transform:scale(.94)}}
 @keyframes fade{from{opacity:0}}
@@ -268,10 +319,10 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* HP kecil */
-@media (max-width:359px){.brand b{font-size:.9rem}.nav.mob-glass a{font-size:.55rem}}
+@media (max-width:359px){.brand b{font-size:.9rem}.nav.mob-glass a,.nav.mob-glass button{font-size:.54rem}}
 
 /* =====================================================================
-   TABLET & DESKTOP: Tata letak 3 kolom ala X/Twitter
+   TABLET & DESKTOP: Pengguna (3 kolom) & Admin (2 kolom)
    ===================================================================== */
 @media (min-width:768px){
   body{font-size:15.5px}
@@ -280,6 +331,7 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
   .bd{align-items:flex-start;padding:6vh 12px}
   .md{border-radius:16px;animation:pop .25s both}
 
+  /* Pengguna: 3 kolom ala X/Twitter */
   .app:not(.admin){
     max-width:1260px;
     margin:0 auto;
@@ -289,12 +341,12 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
     align-items:start;
   }
 
-  /* Sidebar Kiri */
+  /* Sidebar Kiri (dipakai bersama oleh Pengguna & Admin) */
   .lside{
     position:sticky;
     top:0;
     height:100dvh;
-    padding:12px 12px 16px 0;
+    padding:12px 14px 16px 0;
     display:flex;
     flex-direction:column;
     justify-content:space-between;
@@ -316,20 +368,26 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
   .lside-brand span{color:var(--ac);font-size:.74rem;font-weight:600}
 
   .lnav{display:flex;flex-direction:column;gap:4px}
-  .lnav a{
-    display:inline-flex;
+  .lnav a,.lnav button{
+    width:100%;
+    display:flex;
     align-items:center;
     gap:14px;
     padding:11px 16px;
+    border:0;
     border-radius:999px;
+    background:none;
     text-decoration:none;
+    text-align:left;
     color:var(--tx);
-    font-size:1.05rem;
+    font:inherit;
+    font-size:1.02rem;
     font-weight:500;
+    cursor:pointer;
     transition:background .15s,color .15s;
   }
-  .lnav a:hover{background:rgba(127,127,127,.13)}
-  .lnav a.on{color:var(--ac);font-weight:700}
+  .lnav a:hover,.lnav button:hover{background:rgba(127,127,127,.13)}
+  .lnav a.on,.lnav button.on{color:var(--ac);font-weight:700;background:rgba(224,182,74,.1)}
   .lnav-ico{position:relative;display:grid;place-items:center;flex:none}
   .lnav-badge{
     position:absolute;
@@ -365,7 +423,6 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
   .lpost-btn:hover{filter:brightness(1.08)}
   .lpost-btn:active{transform:scale(.97)}
 
-  /* Kartu Profil Username & NIS di pojok kiri bawah */
   .lprofile{
     display:flex;
     align-items:center;
@@ -383,7 +440,7 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
   .lprofile-info b{display:block;font-size:.92rem}
   .lprofile-info span{display:block;font-size:.78rem;color:var(--mut)}
 
-  /* Kolom Tengah */
+  /* Kolom Tengah Pengguna */
   .app:not(.admin) .col{
     max-width:620px;
     min-height:100dvh;
@@ -393,7 +450,7 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
   .app:not(.admin) .fab{display:none}
   .app:not(.admin) .toast{bottom:26px}
 
-  /* Sidebar Kanan: Panel Pencarian */
+  /* Sidebar Kanan Pengguna: Panel Pencarian */
   .rside{
     position:sticky;
     top:0;
@@ -404,33 +461,10 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
     flex-direction:column;
     gap:12px;
   }
-  .rsearch-box{
-    position:sticky;
-    top:0;
-    z-index:5;
-    padding-bottom:4px;
-    background:var(--bg);
-  }
-  .rsearch-card{
-    border:1px solid var(--line);
-    border-radius:16px;
-    background:var(--card);
-    overflow:hidden;
-  }
-  .rsearch-empty{
-    padding:20px 16px;
-    text-align:center;
-    color:var(--mut);
-    font-size:.9rem;
-  }
-  .rsearch-item{
-    display:block;
-    padding:12px 14px;
-    text-decoration:none;
-    color:inherit;
-    border-bottom:1px solid var(--line);
-    transition:background .15s;
-  }
+  .rsearch-box{position:sticky;top:0;z-index:5;padding-bottom:4px;background:var(--bg)}
+  .rsearch-card{border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+  .rsearch-empty{padding:20px 16px;text-align:center;color:var(--mut);font-size:.9rem}
+  .rsearch-item{display:block;padding:12px 14px;text-decoration:none;color:inherit;border-bottom:1px solid var(--line);transition:background .15s}
   .rsearch-item:last-child{border-bottom:0}
   .rsearch-item:hover{background:rgba(127,127,127,.1)}
   .rsearch-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:.82rem}
@@ -456,11 +490,28 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
     height:min(480px,calc(100dvh - 110px));
   }
 
-  /* Admin tetap full-width */
-  .app.admin{--w:100%}
-  .app.admin .col,.app.admin .hd,.app.admin .nav{border-inline:0}
+  /* =====================================================================
+     ADMIN DESKTOP & TABLET: 2 Kolom (Menu Kiri sempit, Konten Kanan luas)
+     ===================================================================== */
+  .app.admin{
+    --w:100%;
+    max-width:1380px;
+    margin:0 auto;
+    padding:0 16px;
+    display:grid;
+    grid-template-columns:230px minmax(0,1fr);
+    align-items:start;
+  }
+  .app.admin .col{
+    max-width:none;
+    width:100%;
+    min-height:100dvh;
+    border-inline:1px solid var(--line);
+    padding-bottom:40px;
+  }
+  .app.admin .toast{bottom:26px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .split{grid-template-columns:260px minmax(0,1fr)}
+  .split{grid-template-columns:260px minmax(0,1fr);height:calc(100dvh - 56px)}
   .split .pane,.split.has .pane{display:flex;border-left:1px solid var(--line)}.split.has .threads{display:block}
   .split .back{display:none}
 }
@@ -469,6 +520,10 @@ textarea.box{border:1px solid var(--line);border-radius:10px;padding:10px;font-s
   .app:not(.admin){
     grid-template-columns:255px minmax(0,620px) 340px;
     padding:0 20px;
+  }
+  .app.admin{
+    grid-template-columns:260px minmax(0,1fr);
+    padding:0 24px;
   }
   .lside{padding-right:18px}
   .rside{padding-left:22px}
